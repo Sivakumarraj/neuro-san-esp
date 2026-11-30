@@ -19,9 +19,16 @@ from pathlib import Path
 
 import pytest
 
+from esp.config import key_name_for, llm_config
 from esp.eval.failover import models_named
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_named_openrouter_model_keeps_openrouter_auth_and_uses_catalog_slug():
+    model = "openrouter/openai/gpt-5.4-nano"
+    assert key_name_for(model) == "OPENROUTER_API_KEY"
+    assert llm_config(model) == {"class": "openrouter", "model_name": "openai/gpt-5.4-nano"}
 
 # The quota metric in a real Google 429 is a URL path, and it is the reason the
 # model parser cannot simply look for "something/something".

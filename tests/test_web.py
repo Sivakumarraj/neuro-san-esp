@@ -39,6 +39,17 @@ def test_the_page_loads_without_a_provider_call(client):
     assert "Meridian" in response.text
 
 
+def test_replay_only_serves_recorded_results_without_live_routes():
+    client = TestClient(serve.build_app(replay_only=True))
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "187/200" in page.text and "151/188" in page.text
+    assert "12 unrecorded" in page.text
+    assert client.get("/health").json()["mode"] == "replay"
+    assert client.post("/ask", json={"question": "example"}).status_code == 404
+    assert client.post("/api/measure", json={"networks": ["example"]}).status_code == 404
+
+
 def test_the_question_body_is_actually_parsed(client, monkeypatch):
     """The regression this file exists for.
 
@@ -97,6 +108,9 @@ def test_a_provider_failure_does_not_500_the_page(client, monkeypatch):
 
 
 @pytest.mark.parametrize("reply, hint", [
+    ("No fully-specified LLM found in llm_config or fallbacks. Missing provider driver.",
+     "Could not initialize"),
+    ("Rate limit exceeded: free-models-per-day", "limit is used up"),
     ("Error from Coordinator: Agent stopped due to exception Error calling model "
      "'gemini-3.5-flash' (UNAUTHENTICATED): 401 UNAUTHENTICATED.", "rejected the key"),
     ("Error from Coordinator: Agent stopped due to exception 429 RESOURCE_EXHAUSTED",
@@ -416,6 +430,59 @@ def test_the_committed_networks_are_offered_with_what_they_scored(measuring):
     assert all({"accuracy", "tokens", "agents", "on"} <= set(n["measured"]) for n in committed)
 
 
+def test_job_poll_requires_configured_token_before_lookup(client, monkeypatch):
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "test-token")
+    path = "/api/jobs/unknown"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get(path, headers={"Authorization": "Bearer test-token"}).status_code == 404
+
+
+def test_measurement_retains_partial_report_on_daily_quota(measuring, monkeypatch):
+    from esp.eval import runner
+
+    network = measuring.get("/api/networks").json()[0]["id"]
+    suite = "\n".join(json.dumps({"question": q, "answer": "7"})
+                      for q in ("first", "quota", "queued"))
+    measure = serve.measure_network
+    monkeypatch.setattr(serve, "measure_network",
+                        lambda *a, **kw: measure(*a, workers=1, **kw))
+    monkeypatch.setattr(runner, "_ask", lambda _network, q: (
+        "free-models-per-day exhausted" if q == "quota" else "7",
+        {"total_tokens": 12}, 1.0,
+    ))
+
+    response = measuring.post("/api/measure", json={"networks": [network], "suite": suite})
+    job = _wait(measuring, response.json()["job"])
+    assert job["state"] == "error"
+    assert job["done"] == 2
+    report = job["reports"][0]
+    assert report["status"] == "blocked"
+    assert report["results"][0]["correct"] is True
+    assert report["results"][2]["status"] == "unattempted"
+
+
+def test_measurement_stops_after_openrouter_daily_quota(measuring, monkeypatch):
+    from esp.eval.runner import DailyQuotaExhausted
+
+    ids = [entry["id"] for entry in measuring.get("/api/networks").json()[:3]]
+    calls = []
+
+    def measure(*args, **kwargs):
+        calls.append(args[0])
+        if len(calls) == 1:
+            return _report((1.0, 10))
+        raise DailyQuotaExhausted("OpenRouter free-models-per-day quota exhausted")
+
+    monkeypatch.setattr(serve, "measure_network", measure)
+    response = measuring.post("/api/measure", json={"networks": ids})
+    job = _wait(measuring, response.json()["job"])
+    assert len(calls) == 2
+    assert job["state"] == "error"
+    assert job["reports"][0]["accuracy"] == 1.0
+    assert [row["status"] for row in job["reports"][1:]] == ["blocked", "unattempted"]
+
+
 @pytest.mark.parametrize("body,complaint", [
     ({"networks": []}, "at least one"),
     ({"networks": ["a", "b", "c", "d", "e"]}, "at most"),
@@ -689,10 +756,22 @@ def test_the_server_never_takes_the_client_address_from_a_header(monkeypatch):
 
     seen = {}
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
+    monkeypatch.setattr(serve.corpus_tool, "MAX_RESULTS", serve.corpus_tool.MAX_RESULTS)
     monkeypatch.setattr(serve, "key_problem", lambda *a: None)
     monkeypatch.setenv(serve.key_name_for(serve.SERVED.genome.default_model), "set")
     assert serve.main() == 0
     assert seen["proxy_headers"] is False
+
+
+def test_server_keeps_budget_and_jobs_in_one_worker(monkeypatch):
+    import uvicorn
+
+    seen = {}
+    monkeypatch.setenv("WEB_CONCURRENCY", "4")
+    monkeypatch.setenv("ESP_WEB_REPLAY_ONLY", "1")
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
+    assert serve.main() == 0
+    assert seen["workers"] == 1
 
 
 def test_an_oversized_body_is_refused_before_it_is_read(client, monkeypatch):

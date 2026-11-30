@@ -53,6 +53,11 @@ results/*
 # The all-four test (docs/ALL-FOUR.md, `make all-four`), kept as measured.
 !results/all-four/
 !results/all-four/**
+
+# Curated matched-run evidence. Keep raw trial logs outside the release tree.
+!results/meridian-review/
+results/meridian-review/*
+!results/meridian-review/gemini-2026-11-30.json
 # The Prescriptor test (docs/PRESCRIPTOR.md, `make prescriptor`): its summary of logs kept above.
 !results/prescriptor/
 !results/prescriptor/summary.json

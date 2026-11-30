@@ -89,6 +89,9 @@ def llm_config(model: str) -> dict[str, str]:
     and drops the entry's output-token limit.
     """
     provider = provider_for(model)
+    if provider == "openrouter" and model.count("/") >= 2:
+        # ESP's provider prefix selects the driver. The API expects vendor/model.
+        return {"class": "openrouter", "model_name": model.split("/", 1)[1]}
     if provider is None or model in _listed_models():
         return {"model_name": model}
     return {"class": provider, "model_name": model}

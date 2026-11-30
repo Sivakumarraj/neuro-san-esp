@@ -30,13 +30,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from esp.config import bootstrap
+from esp.config import bootstrap, configured_provider, default_model_for, llm_config, provider_for
 from esp.eval import measurements
 from esp.eval.tasks import TASKS
 from esp.evolve import paid
@@ -199,6 +200,22 @@ def write(records, include_optimizer: bool = True,
         written.append(path)
         entries.append(f'    "{path.name}": {{"serve": true, "public": true}},')
 
+    evaluator_name = "evaluator.hocon"
+    model = (os.environ.get("ESP_DEFAULT_MODEL", "").strip()
+             or default_model_for(configured_provider()))
+    if provider_for(model) == "openrouter":
+        # Keep the tracked evaluator's tools and prompts, but ensure the Studio
+        # front agent uses the same provider as the networks it measures.
+        template = (ROOT / "registries" / evaluator_name).read_text(encoding="utf-8")
+        config = json.dumps(llm_config(model))
+        body, replaced = re.subn(r'^    "llm_config": \{\n.*?^    \},',
+                                 lambda _: f'    "llm_config": {config},', template,
+                                 count=1, flags=re.MULTILINE | re.DOTALL)
+        if replaced != 1:
+            raise ValueError("Studio evaluator template is missing its llm_config block")
+        evaluator_name = f"{PREFIX}{evaluator_name}"
+        (REGISTRY / evaluator_name).write_text(body, encoding="utf-8")
+
     manifest = REGISTRY / f"{PREFIX}manifest.hocon"
     lines = [
         "{",
@@ -215,7 +232,7 @@ def write(records, include_optimizer: bool = True,
         "    # Measures any of the networks above on request, from the chat panel.",
         "    # Public here because this UI is the operator's own; every request is",
         "    # paid, and ESP_EVAL_MAX_RUNS caps them for the life of the server.",
-        '    "evaluator.hocon": {"serve": true, "public": true},',
+        f'    "{evaluator_name}": {{"serve": true, "public": true}},',
     ]
     if include_optimizer:
         lines += [

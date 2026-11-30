@@ -3,7 +3,7 @@
 # resolves the same packages as one built today.
 #
 # Regenerate on purpose, in a clean Python 3.12 environment:
-#   python3.12 -m venv /tmp/lock && /tmp/lock/bin/pip install -c constraints.txt .
+#   python3.12 -m venv /tmp/lock && /tmp/lock/bin/pip install -c constraints.txt '.[openrouter]'
 #   /tmp/lock/bin/pip freeze --exclude-editable | grep -v '^neuro-san-esp' >> requirements.lock
 # then run `make validate` before committing it.
 #
@@ -51,6 +51,7 @@ jiter==0.17.0
 joblib==1.6.0
 json_repair==0.63.5
 jsonpatch==1.33
+jsonpath-python==1.1.6
 jsonpointer==3.1.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -61,6 +62,7 @@ langchain-core==1.6.5
 langchain-google-genai==4.4.0
 langchain-mcp-adapters==0.1.14
 langchain-openai==1.6.2
+langchain-openrouter==0.2.9
 langchain-protocol==0.0.19
 langgraph==1.2.12
 langgraph-checkpoint==4.2.0
@@ -76,6 +78,7 @@ neuro-san==0.7.5
 numpy==2.5.3
 objsize==0.8.0
 openai==2.54.0
+openrouter==0.10.8
 orjson==3.12.0
 ormsgpack==1.12.2
 packaging==26.3

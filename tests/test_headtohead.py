@@ -71,6 +71,20 @@ def test_the_cap_stops_the_run_and_a_rerun_resumes(tmp_path):
     assert len(keys) == len(set(keys)) == len(_plan(10.0).order())
 
 
+def test_one_pair_per_invocation_resumes_from_disk(tmp_path):
+    log_path = tmp_path / "runs.jsonl"
+    plan = h2h.Plan(JUDGE_200[:2], 1, 10.0, h2h.contenders(), chunk_size=1)
+    log = h2h.Log(log_path)
+    assert h2h.run(plan, h2h.rehearsal_measure, log, max_batches=2) == "batch_limit"
+    assert [row["results"][0]["task_id"] for row in log.rows] == ["J001", "J001"]
+
+    resumed = h2h.Log(log_path)
+    assert h2h.run(plan, h2h.rehearsal_measure, resumed, max_batches=2) == "done"
+    assert [row["results"][0]["task_id"] for row in resumed.rows] == [
+        "J001", "J001", "J002", "J002",
+    ]
+
+
 def test_a_provider_error_stops_the_run_and_keeps_what_was_measured(tmp_path):
     calls = []
 
@@ -168,6 +182,44 @@ def test_a_run_the_cap_stopped_does_not_exit_zero(tmp_path, monkeypatch):
     assert script.main([*common, "--budget", "10", "--out", str(tmp_path / "full")]) == 0
 
 
+def test_cli_will_not_relabel_rehearsal_results_as_live(tmp_path, monkeypatch):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    import headtohead as script
+
+    def unexpected_live_call(*_):
+        pytest.fail("A live run started in a directory containing simulated results")
+
+    monkeypatch.setattr(h2h, "live_measure", unexpected_live_call)
+    common = ["--questions", "1", "--repeats", "1", "--budget", "10", "--out", str(tmp_path)]
+    assert script.main([*common, "--rehearse"]) == 0
+    summary = tmp_path / "summary.json"
+    original = summary.read_bytes()
+    assert script.main([*common, "--go"]) == 1
+    assert summary.read_bytes() == original
+
+
+def test_custom_suite_resume_rejects_changed_answers_for_identical_ids(tmp_path):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    import headtohead as script
+
+    suite = tmp_path / "holdout.jsonl"
+    suite.write_text('{"id":"H01","question":"Where is D08?","answer":"Eastgate"}\n')
+    out = tmp_path / "run"
+    args = ["--rehearse", "--tasks", str(suite), "--repeats", "1", "--out", str(out)]
+    assert script.main(args) == 0
+    summary = out / "summary.json"
+    original = summary.read_bytes()
+    suite.write_text('{"id":"H01","question":"Where is D08?","answer":"Westgate"}\n')
+    assert script.main(args) == 1
+    assert summary.read_bytes() == original
+
+
 def test_a_row_cut_off_mid_write_is_dropped_and_measured_again(tmp_path):
     """A run killed while writing a row left half a line, and both resume and the
     summary crashed on it."""
@@ -180,6 +232,31 @@ def test_a_row_cut_off_mid_write_is_dropped_and_measured_again(tmp_path):
     assert len(again.rows) == len(log.rows)
     assert (tmp_path / "runs.jsonl").read_text() == whole
     assert h2h.run(plan, h2h.rehearsal_measure, again, say=lambda *_: None) == "done"
+
+
+def test_review_pair_fixes_one_model_on_both_topologies():
+    from esp.genome.definition import DEFAULT_MODEL
+
+    baseline, candidate = h2h.review_pair()
+    assert baseline.label == "designer"
+    assert candidate.label == "2cc4"
+    assert [len(contender.models()) for contender in (baseline, candidate)] == [4, 2]
+    assert set(baseline.models().values()) == set(candidate.models().values()) == {DEFAULT_MODEL}
+
+
+def test_review_suite_is_disjoint_and_reproducible():
+    from esp.eval.bank import BANK
+    from esp.eval.fresh import FRESH
+    from esp.eval.suites import SELECT
+    from esp.eval.tasks import TASKS
+    from esp.measure import load_suite
+
+    _, tasks = load_suite("meridian-review")
+    assert len(tasks) == len({task.question for task in tasks}) == 12
+    older = {task.question for task in (*TASKS, *SELECT, *JUDGE_200, *FRESH, *BANK)}
+    assert older.isdisjoint(task.question for task in tasks)
+    assert load_suite("meridian-review:2")[1] == tasks[:2]
+    assert load_suite("meridian-review")[1] == tasks
 
 
 def test_a_plan_names_its_questions_whichever_set_they_are():

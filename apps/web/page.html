@@ -47,6 +47,7 @@
 <h1>Measure and talk to neuro-san agent networks</h1>
 <p class=sub>__SUB__</p>
 <p class=served>__SERVED__</p>
+<p class=sub><a href="/replay">Replay the recorded Designer–ESP comparison</a></p>
 
 <nav class=tabs role=tablist>
 <button role=tab id=tab-ask aria-selected=true onclick="show('ask')">Ask a network</button>
@@ -249,10 +250,14 @@ async function runMeasure(){
 async function poll(id){
   const st=document.getElementById('mstatus'), bar=document.getElementById('progress');
   let d;
-  try{ d=(await call('/api/jobs/'+id)).data }
+  try{
+    const response=await call('/api/jobs/'+id);
+    if(!response.ok) throw new Error(response.data.error||'could not load measurement');
+    d=response.data;
+  }
   catch(e){ st.textContent='Error: '+e.message; document.getElementById('run').disabled=false; return }
   bar.max=d.total||1; bar.value=d.done;
-  st.textContent=`${d.done} of ${d.total} answered`+(d.current?` — measuring ${d.current}`:'');
+  st.textContent=`${d.done} of ${d.total} processed`+(d.current?` — measuring ${d.current}`:'');
   if(d.state==='running'){ setTimeout(()=>poll(id),2000); return }
   document.getElementById('run').disabled=false;
   st.textContent = d.state==='done' ? 'Done.' : 'Stopped: '+(d.error||'unknown error');
@@ -265,7 +270,8 @@ function render(d){
   for(const rep of d.reports){
     const tr=el('tr');
     tr.appendChild(el('td',(rep.pareto?'★ ':'')+rep.name));
-    if(rep.error){ const td=el('td','Not measured: '+rep.error); td.colSpan=5; tr.appendChild(td);
+    if(rep.error){ const td=el('td',(rep.results?'Partial: ':'Not measured: ')+rep.error);
+      td.colSpan=5; tr.appendChild(td);
       body.appendChild(tr); continue }
     tr.appendChild(el('td',(100*rep.accuracy).toFixed(1)+'%','num'));
     tr.appendChild(el('td',rep.answered_accuracy===null?'—':(100*rep.answered_accuracy).toFixed(1)+'%','num'));
@@ -274,7 +280,7 @@ function render(d){
     tr.appendChild(el('td',rep.seconds.toFixed(0),'num'));
     body.appendChild(tr);
   }
-  const ok=d.reports.filter(r=>!r.error);
+  const ok=d.reports.filter(r=>Array.isArray(r.results));
   if(ok.length){
     const head=matrix.appendChild(el('thead')).appendChild(el('tr'));
     head.appendChild(el('th','Question')); head.appendChild(el('th','Expected'));
@@ -284,7 +290,9 @@ function render(d){
       const tr=tb.appendChild(el('tr'));
       tr.appendChild(el('td',row.question)); tr.appendChild(el('td',row.expected));
       for(const r of ok){ const x=r.results[i];
-        const mark=x.infrastructure?'unfinished':x.correct?'correct':'wrong';
+        const mark=x.status==='unattempted'?'unattempted':
+          x.status==='quota_exhausted'?'quota exhausted':
+          x.infrastructure?'unfinished':x.correct?'correct':'wrong';
         const td=tr.appendChild(el('td',mark,x.correct?'ok':x.infrastructure?'':'bad'));
         td.title=(x.answer||x.error||'').slice(0,600);
       }

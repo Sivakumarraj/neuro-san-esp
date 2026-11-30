@@ -213,7 +213,7 @@ _DAILY_MARKERS = ("perday", "per day", "free_tier_requests", "requests_per_day")
 _PER_MINUTE_MARKERS = ("perminute", "per minute", "requests_per_minute")
 
 
-def is_daily_quota_error(exc: BaseException) -> bool:
+def is_daily_quota_error(exc: BaseException | str) -> bool:
     """A per-day cap, as opposed to a per-minute rate limit.
 
     The distinction matters: a per-minute limit clears by waiting, so the

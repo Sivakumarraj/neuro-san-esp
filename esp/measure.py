@@ -46,7 +46,14 @@ from pathlib import Path
 
 from esp.config import key_name_for, provider_keys
 from esp.eval import accounting as usage
-from esp.eval.runner import MAX_WORKERS, TaskResult, refuse_unmeasured, run_settings, run_suite
+from esp.eval.runner import (
+    MAX_WORKERS,
+    DailyQuotaExhausted,
+    TaskResult,
+    refuse_unmeasured,
+    run_settings,
+    run_suite,
+)
 from esp.eval.tasks import TASKS, Task
 
 BUILTIN = "meridian"
@@ -86,13 +93,18 @@ def _judge_200() -> list[Task]:
     return JUDGE_200
 
 
+def _review() -> list[Task]:
+    from esp.eval.review import review_tasks
+    return review_tasks()
+
+
 # Every question set that has a name, each loaded only when asked for. A search
 # selects on meridian-select and is judged on meridian-judge-200 (the hundred
 # judge questions plus a hundred of four newer kinds), which share no entity
 # (esp/eval/suites.py, esp/eval/judge_plus.py).
 NAMED = {BANK: _bank, "meridian-select": _select, "meridian-judge": _judge,
          "meridian-judge-plus": _judge_plus, "meridian-judge-200": _judge_200,
-         "meridian-fresh": _fresh}
+         "meridian-fresh": _fresh, "meridian-review": _review}
 
 
 class SuiteError(ValueError):
@@ -136,7 +148,8 @@ class Report:
     def as_dict(self) -> dict:
         return {
             "network": self.network, "suite": self.suite,
-            "questions_asked": len(self.results), "accuracy": self.accuracy,
+            "questions_asked": sum(r.status != "unattempted" for r in self.results),
+            "accuracy": self.accuracy,
             "answered_accuracy": self.answered_accuracy, "unfinished": self.unfinished,
             "tokens": self.tokens, "cost": self.cost, "seconds": self.seconds,
             "requests": self.requests, "accounting": usage.ACCOUNTING, "settings": self.settings,
@@ -246,13 +259,17 @@ def measure(network: str, tasks: list[Task], suite: str = "custom",
 
     `network` is a path to a HOCON file or a network name in the manifest.
     Raises OSError (or QuotaExhausted) when the run measured the environment
-    instead of the network; nothing partial is reported in that case.
+    instead of the network. DailyQuotaExhausted carries the partial run.
     """
     if not tasks:
         raise SuiteError("no questions to ask")
     run = run_suite(str(network), tasks, workers=workers, answer_limit=None,
                     on_result=on_result)
-    refuse_unmeasured(run.results, run.tokens, action="report it")
+    try:
+        refuse_unmeasured(run.results, run.tokens, action="report it")
+    except DailyQuotaExhausted as exc:
+        exc.run = run
+        raise
     return Report(network=str(network), suite=suite, results=run.results,
                   tokens=run.tokens, cost=run.cost, seconds=run.seconds,
                   requests=run.requests, questions={t.task_id: t.question for t in tasks},

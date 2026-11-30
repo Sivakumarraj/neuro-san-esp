@@ -47,6 +47,12 @@ def test_planning_prices():
         blended("some-model-nobody-priced")
 
 
+def test_openrouter_nano_estimate_uses_catalog_rates():
+    model = "openrouter/openai/gpt-5.4-nano"
+    assert blended(model, output_share=0) == pytest.approx(0.20)
+    assert blended(model, output_share=1) == pytest.approx(1.25)
+
+
 def test_the_dollar_fitness_charges_money_and_caps_it():
     # Dollars a question, counted once (esp/eval/accounting.py).
     cheap = fitness_dollars(0.9, 0.0005, 4)

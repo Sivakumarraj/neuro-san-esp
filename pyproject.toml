@@ -54,7 +54,9 @@ dependencies = [
 # package is only needed by somebody actually running on OpenRouter. Declared
 # rather than left to the lazy install, because a dependency nobody declared is
 # exactly the bug that broke CI when reportlab turned out to be undeclared.
-openrouter = ["langchain-openrouter==0.2.9"]
+# Newer SDK releases can require a Pydantic downgrade that conflicts with
+# the runtime pin above. This SDK version supports the same Pydantic version.
+openrouter = ["langchain-openrouter==0.2.9", "openrouter==0.10.8"]
 # `make studio` serves every measured network in neuro-san's accelerator UI,
 # which is nsflow. It was undeclared, and that was the third time this
 # repository has made the same mistake: it was installed in the environment

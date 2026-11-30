@@ -1,4 +1,19 @@
 services:
+  reviewer:
+    profiles: ["reviewer"]
+    build:
+      context: .
+      dockerfile: deploy/huggingface/Dockerfile
+    restart: unless-stopped
+    environment:
+      ESP_WEB_BYOK: "1"
+      ESP_WEB_REPLAY_ONLY: "0"
+      ESP_WEB_TOKEN: ${ESP_WEB_TOKEN:-}
+    ports:
+      - "127.0.0.1:${ESP_WEB_PORT:-7860}:7860"
+    volumes:
+      - esp-reviewer-state:/app/state
+
   # The service. An event-invoked agent on an hourly cron inside neuro-san's
   # own server -- no user, no client, no request. See SERVING.md.
   optimizer:
@@ -96,3 +111,4 @@ services:
 volumes:
   esp-state:
   esp-results:
+  esp-reviewer-state:

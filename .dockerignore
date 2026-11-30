@@ -1,4 +1,6 @@
 .git
+.venv
+.venv-*
 .esp-cache
 .esp-networks
 .pytest_cache

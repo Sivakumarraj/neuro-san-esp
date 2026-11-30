@@ -274,7 +274,7 @@ champion:
 # it. The UI lands on 4173 and talks to a neuro-san server on 8080; nsflow
 # starts both.
 studio:
-	PYTHONPATH=$$PWD python scripts/serve_studio.py
+	PYTHONPATH=$$PWD python scripts/serve_studio.py $(STUDIO_ARGS)
 	@# Checked before it is used, because the failure is otherwise a bare
 	@# ModuleNotFoundError from inside a make recipe, which says nothing about
 	@# what to install.
@@ -291,20 +291,17 @@ studio:
 	@# is an agent replying "API key not valid" in the chat panel, which is a bad
 	@# place to find out and a worse one in front of somebody. Non-fatal: twelve
 	@# topologies are worth looking at even with no key, so it warns and opens.
-	@set -a; [ -f .env ] && . ./.env; set +a; \
-	PYTHONPATH=$$PWD python scripts/check_key.py --warn --quiet-when-fine
+	@PYTHONPATH=$$PWD python scripts/check_key.py --warn --quiet-when-fine
 	@# `python -m nsflow.run`, not the `nsflow` console script: the script
 	@# installed by nsflow 0.6.19 imports a `main` its own run module does not
 	@# define, so it fails on import. The module runs fine, and 0.7 fixes the
 	@# script -- the module form works on both.
 	@#
-	@# The key is exported here because nsflow loads .env relative to its own
-	@# install directory, not the working tree, so a key in this repo's .env
-	@# never reaches the agents otherwise.
-	set -a; [ -f .env ] && . ./.env; set +a; \
+	@# Use the same dotenv loader as the ESP entry points before nsflow spawns
+	@# its child processes. Treat .env as configuration data, never shell code.
 	AGENT_MANIFEST_FILE=$$PWD/registries/studio_manifest.hocon \
 	AGENT_TOOL_PATH=$$PWD PYTHONPATH=$$PWD \
-	python -m nsflow.run
+	python -c 'import runpy; from esp.config import bootstrap; bootstrap(); runpy.run_module("nsflow.run", run_name="__main__", alter_sys=True)'
 
 # Turn the service's accumulated population into the report inputs. Without
 # this the service is invisible: history.json is written by the batch run, and

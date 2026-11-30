@@ -1,0 +1,41 @@
+{
+  "status": "completed",
+  "date": "2026-11-30",
+  "model_configured": "gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "project_tier": "Free tier as shown in Google AI Studio",
+  "suite": "meridian-review",
+  "task_sha256": "836c9a5303a58696e53184bb1b17a1d0c7154767d3a63ffe8d8b05653e4511b2",
+  "settings": {
+    "search_results": 10,
+    "max_steps": 40,
+    "max_execution_seconds": 240
+  },
+  "total_recorded_calls": 193,
+  "network_results": {
+    "designer": {
+      "trials": 12,
+      "correct": 11,
+      "unfinished": 0,
+      "calls": 103,
+      "tokens": 43952,
+      "telemetry_cost_usd": 0.020079,
+      "seconds": 397.17
+    },
+    "2cc4": {
+      "trials": 12,
+      "correct": 12,
+      "unfinished": 0,
+      "calls": 90,
+      "tokens": 44508,
+      "telemetry_cost_usd": 0.019895,
+      "seconds": 376.48
+    }
+  },
+  "paired_2cc4_wins": 1,
+  "paired_designer_wins": 0,
+  "paired_exact_sign_test_p": 1.0,
+  "token_change_pct": 1.27,
+  "source_note": "Models were pinned by ESP configuration. These rows predate the new capture of provider-reported model metadata.",
+  "cost_note": "Neuro-SAN telemetry uses list prices. These figures are comparison estimates, not billed amounts."
+}

@@ -201,6 +201,33 @@ def test_a_blown_recursion_cap_is_not_graded_as_the_answer(monkeypatch):
     assert result.infrastructure is True
 
 
+@pytest.mark.parametrize("failure", [
+    "OpenRouter free-models-per-day quota exhausted",
+    "429 RESOURCE_EXHAUSTED: generate_content_free_tier_requests",
+])
+def test_daily_quota_stops_dispatch_and_keeps_completed_results(monkeypatch, failure):
+    first, second, third = TASKS[:3]
+
+    def ask(_network, question):
+        if question == first.question:
+            accounting = {"total_tokens": 10,
+                          "models": {"gemini": {"gemini-3.5-flash-lite": {"total_tokens": 10}}}}
+            return first.answer, accounting, 1.0
+        if question == second.question:
+            return failure, {}, 1.0
+        pytest.fail("Dispatched a question after daily quota exhaustion")
+
+    monkeypatch.setattr(runner, "_ask", ask)
+    run = runner.run_suite("unused.hocon", [first, second, third], workers=1)
+    assert run.results[0].correct
+    assert run.results[0].reported_models["gemini"]["gemini-3.5-flash-lite"]["total_tokens"] == 10
+    assert run.results[1].infrastructure
+    assert run.results[2].status == "unattempted"
+    assert run.tokens == 10
+    with pytest.raises(runner.DailyQuotaExhausted):
+        runner.refuse_unmeasured(run.results, run.tokens)
+
+
 def test_an_account_that_runs_dry_mid_run_stops_the_run(monkeypatch):
     """neuro-san swaps a rejected key or an empty balance for one fixed message
     and returns it as the reply. It was graded as a wrong answer, and the run

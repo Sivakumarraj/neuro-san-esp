@@ -9,7 +9,11 @@ pinned: false
 license: apache-2.0
 ---
 
-# Talking to a measured agent network
+# Reviewing a measured agent network
+
+The image starts in replay mode. It presents the historical comparison and
+recorded answers without an API key. The live configuration described below is
+optional and should be restricted to authorized users.
 
 neuro-san can design a multi-agent network from one sentence. It designs **one** and never
 measures it — there is no fitness function anywhere in the framework.
@@ -19,9 +23,9 @@ which adds that missing half: the network that beat the shape neuro-san's design
 questions it was never chosen on.
 
 Ask it about **Meridian Logistics** — a company that does not exist. 24 depots, 40 contracts,
-124 documents, all invented, so nothing about it is in any model's training data. The only way to
-answer is to go and read, which is what makes the score a measurement of the *topology* rather
-than of recall.
+124 documents, all invented for the benchmark. Its questions exercise document retrieval
+and multi-step reasoning. The accuracy of a configured network can depend on topology,
+prompts, model choice and tool access.
 
 Questions that appear in the graded task set are **graded live against ground truth** in front of
 you.
@@ -31,13 +35,39 @@ you.
 1. Create a Space → **Docker** → blank.
 2. Copy this directory's `Dockerfile` and this `README.md` to the Space root, and the repository
    alongside it (or point the Space at the GitHub repo).
-3. **Settings → Variables and secrets → New secret**: one provider's key. `OPENAI_API_KEY`
+3. Open the Space and verify the recorded comparison loads. No key is needed in replay mode.
+4. To enable live mode, set `ESP_WEB_REPLAY_ONLY=0` and configure `ESP_WEB_TOKEN`
+   as a secret before adding the provider key. `OPENAI_API_KEY`
    serves `2cc4` on the models it was judged on. With `ANTHROPIC_API_KEY` or `GOOGLE_API_KEY`
    its models move rung for rung, and the page says that score was not measured there.
    Never put the key in the Dockerfile or the repo — it is baked into every layer if you do.
-4. Optional: `ESP_WEB_MAX_QUESTIONS` (default 40) caps how many questions the Space answers per
+5. Optional: `ESP_WEB_MAX_QUESTIONS` (default 40) caps how many questions the Space answers per
    UTC day, and `ESP_WEB_PER_CLIENT_HOURLY` (default 10) caps each visitor's share per hour.
    Every answer is several paid model calls, and one careless loop spends the day.
+6. Run live mode with one replica using the image's default entry point. The server uses a
+   single worker because quotas and running job state are process-local. Horizontal scaling
+   requires a shared atomic reservation store and a shared job queue.
+
+### Reviewer keys
+
+For a private bring-your-own-key demo, set `ESP_WEB_REPLAY_ONLY=0`,
+`ESP_WEB_BYOK=1` and a strong `ESP_WEB_TOKEN` as a deployment secret. Serve the demo over
+HTTPS and share the access token with invited reviewers. They can select Gemini,
+OpenAI, Anthropic or OpenRouter and run Designer or 2cc4. The operator key is
+optional in this mode. Each run uses a separate process with the reviewer's key
+and their provider's quota or billing. The same model is assigned to every agent
+in the selected network. Keys are cleared from the form after submission and
+excluded from the response and saved measurements.
+
+The mode runs one reviewer request at a time and uses the existing hourly and
+daily question limits. The public recorded replay remains available at
+`/replay`. Studio runs as a separate service with its own provider configuration.
+
+For a local container preview, set `ESP_WEB_TOKEN` and run
+`docker compose --profile reviewer up --build reviewer`. The port is bound to
+loopback. For hosted access, put the service behind an HTTPS proxy with your
+intended reviewers' access policy. If the build server uses an enterprise CA,
+pass its trusted CA file with `docker build --secret id=esp_ca,src=/path/to/ca.pem`.
 
 ## Limits
 

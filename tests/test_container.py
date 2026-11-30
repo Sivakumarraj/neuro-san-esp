@@ -23,6 +23,10 @@ COMPOSE = (ROOT / "compose.yaml").read_text(encoding="utf-8")
 HF_DOCKERFILE = (ROOT / "deploy/huggingface/Dockerfile").read_text(encoding="utf-8")
 
 
+def test_review_site_image_defaults_to_key_free_replay():
+    assert re.search(r"\bESP_WEB_REPLAY_ONLY=1\b", HF_DOCKERFILE)
+
+
 def copied() -> set[str]:
     """Top-level paths the image receives."""
     paths: set[str] = set()

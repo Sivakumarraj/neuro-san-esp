@@ -40,6 +40,7 @@ COPY registries ./registries
 # The committed measurements: the offline search's default input, and the
 # population the optimiser adopts instead of starting again from the seeds.
 COPY tests/fixtures ./tests/fixtures
+COPY results/all-four ./results/all-four
 COPY Makefile ./
 
 # The state directory is a mount point in production -- see compose.yaml. It is

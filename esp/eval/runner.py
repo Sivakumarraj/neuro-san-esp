@@ -13,11 +13,13 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass, field
+from itertools import islice
 from pathlib import Path
 
 from esp.eval import accounting as usage
+from esp.eval.failover import is_daily_quota_error
 from esp.eval.ratelimit import ACCOUNT_WORDS
 from esp.eval.ratelimit import install as install_rate_limit
 from esp.eval.ratelimit import install_others as install_other_rate_limits
@@ -45,6 +47,10 @@ class TaskResult:
     # recursion cap, or raised. `correct=False` alone cannot say which, and the
     # difference is the difference between a wrong topology and a broken run.
     infrastructure: bool = False
+    status: str = "attempted"
+    # Keys in the upstream accounting originate in model response metadata.
+    # An empty mapping means that telemetry was unavailable.
+    reported_models: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -265,6 +271,7 @@ def _states_429(text: str) -> bool:
 # and compare false against the expected answer -- silently indistinguishable
 # from a network that looked and got it wrong.
 _INFRASTRUCTURE_MARKERS = (
+    "No fully-specified LLM found in llm_config or fallbacks",
     "Agent timed out",
     "max_execution_seconds",
     "Recursion limit of",
@@ -275,7 +282,19 @@ _INFRASTRUCTURE_MARKERS = (
 
 def never_answered(reply: str) -> bool:
     """Whether a reply is neuro-san reporting an agent failure, not an answer."""
-    return any(marker in reply for marker in _INFRASTRUCTURE_MARKERS)
+    return (daily_quota_exhausted(reply)
+            or any(marker in reply for marker in _INFRASTRUCTURE_MARKERS))
+
+
+class DailyQuotaExhausted(QuotaExhausted):
+    """A provider allowance that will not recover by retrying this batch."""
+
+    run: SuiteRun | None = None
+
+
+def daily_quota_exhausted(message: str) -> bool:
+    """Recognize a daily allowance failure without stopping on a minute cap."""
+    return "free-models-per-day" in message.lower() or is_daily_quota_error(message)
 
 
 def _is_infrastructure_failure(result: TaskResult) -> bool:
@@ -287,7 +306,7 @@ def _is_infrastructure_failure(result: TaskResult) -> bool:
     """
     if result.correct:
         return False
-    if result.error:
+    if result.error or result.status != "attempted":
         return True
     return never_answered(result.answer)
 
@@ -334,26 +353,44 @@ def run_suite(hocon_path: str, tasks: list[Task], workers: int = MAX_WORKERS,
             # of 40" contains the answer to every question whose answer is 40.
             # A reply that is an agent failure is never graded as an answer.
             correct = grade(task, answer) and not never_answered(answer)
+            status = "quota_exhausted" if daily_quota_exhausted(answer) else "attempted"
             return TaskResult(task.task_id, task.hops, correct,
-                              round(seconds, 2), kept), accounting
+                              round(seconds, 2), kept, status=status,
+                              reported_models=accounting.get("models") or {}), accounting
         except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            status = "quota_exhausted" if daily_quota_exhausted(error) else "attempted"
             return TaskResult(task.task_id, task.hops, False, 0.0, "",
-                              f"{type(exc).__name__}: {exc}"[:300]), {}
+                              error[:300], status=status), {}
 
     started = time.monotonic()
     pairs: list[tuple[TaskResult, dict] | None] = [None] * len(tasks)
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        pending = {pool.submit(run_one, task): index for index, task in enumerate(tasks)}
-        for future in as_completed(pending):
-            pair = future.result()
-            pairs[pending[future]] = pair
-            if on_result is not None:
-                on_result(classify([pair[0]])[0])
+    capacity = max(1, workers)
+    remaining = iter(enumerate(tasks))
+    stopped = False
+    with ThreadPoolExecutor(max_workers=capacity) as pool:
+        pending = {pool.submit(run_one, task): index
+                   for index, task in islice(remaining, capacity)}
+        while pending:
+            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for future in finished:
+                pair = future.result()
+                pairs[pending.pop(future)] = pair
+                stopped |= pair[0].status == "quota_exhausted"
+                if on_result is not None:
+                    on_result(classify([pair[0]])[0])
+            if not stopped:
+                for index, task in islice(remaining, len(finished)):
+                    pending[pool.submit(run_one, task)] = index
     elapsed = time.monotonic() - started
 
     done = [pair for pair in pairs if pair is not None]
     return SuiteRun(
-        results=classify([pair[0] for pair in done]),
+        results=classify([
+            pair[0] if pair is not None else
+            TaskResult(task.task_id, task.hops, False, 0.0, "", status="unattempted")
+            for task, pair in zip(tasks, pairs, strict=True)
+        ]),
         tokens=sum(_total_tokens(pair[1]) for pair in done),
         cost=round(sum(_cost(pair[1]) for pair in done), 6),
         seconds=round(elapsed, 2),
@@ -370,6 +407,11 @@ def refuse_unmeasured(results: list[TaskResult], tokens: int,
     it is only more permanent in the cache. `action` names what is being
     refused in the message: the evaluator caches, a measurement reports.
     """
+    if any(not r.correct and (r.status == "quota_exhausted" or
+                              daily_quota_exhausted(r.error) or daily_quota_exhausted(r.answer))
+           for r in results):
+        raise DailyQuotaExhausted("Provider daily model quota exhausted")
+
     # A genome that scores zero because every task raised is not a bad genome,
     # it is a broken environment -- a missing key, an unset AGENT_TOOL_PATH.
     # Caching that would pin a permanent zero on a topology that was never

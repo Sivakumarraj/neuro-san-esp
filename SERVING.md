@@ -15,8 +15,34 @@ server needs 3.12.
 
 ```bash
 python3.12 -m venv .venv
-./.venv/bin/pip install -e ".[dev]" neuro-san
+./.venv/bin/pip install -e ".[dev]"
 ```
+
+On Windows, run `wsl -d Ubuntu` from PowerShell, then run the Bash commands
+above in Ubuntu from a Linux-side checkout such as `~/neuro-san-esp`. Use a
+separate Linux virtual environment. The optimiser lease uses POSIX `fcntl`
+locking, which is unavailable in native Windows Python.
+
+For a new OpenRouter development environment, install `.[dev,openrouter]`
+in one pip command so the resolver sees both the SDK and ESP's runtime pins.
+Set `ESP_PROVIDER=openrouter` and `OPENROUTER_API_KEY` in the environment or
+the repository's untracked `.env`. To use only the free route, set
+`ESP_DEFAULT_MODEL=openrouter/free`, `ESP_MODEL_TIERS=openrouter/free`, and
+`ESP_PIN_MODELS=1`. Free routes have quota limits and can select different
+underlying models across requests. `make studio` reads `.env` as data. Open
+Studio on `http://localhost:4173` from Windows after it starts in WSL.
+
+For a named OpenRouter model, set `ESP_DEFAULT_MODEL=openrouter/openai/gpt-5.4-nano`
+to send the catalog ID `openai/gpt-5.4-nano` through the OpenRouter driver. Set
+`ESP_MODEL_TIERS` to the same value and `ESP_PIN_MODELS=1` for a single-model
+comparison. Named models can bill your account.
+
+When `ESP_WEB_TOKEN` is set, include `Authorization: Bearer <token>` on live Web
+requests and measurement-result polling. The browser attaches the configured
+token to both. After an OpenRouter daily free-model quota error, the evaluator
+stops dispatching new questions and waits for work already in flight. Web
+reports retain finished answers and label undispatched questions as
+`unattempted`. The partial report stays out of ranking and the fitness cache.
 
 ## Layout the framework expects
 

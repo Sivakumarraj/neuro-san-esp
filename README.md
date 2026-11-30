@@ -7,12 +7,12 @@ networks, and an evolutionary search that uses it.**
 [![python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
-neuro-san's `agent_network_designer` turns a sentence into a working multi-agent network. It
-builds **one** network and never measures it, and nothing in neuro-san or neuro-san-studio
-scores one network against another. So there is no way to say whether a four-agent topology
-beats a two-agent one for the same job, or which model each agent should run.
+Neuro-SAN runs agent networks, Studio helps design and inspect them, and ESP searches for
+configurations worth measuring. The Studio Designer supplies a starting point. Cognizant's
+[Neuro-SAN Benchmarking](https://github.com/cognizant-ai-lab/neuro-san-benchmarking) provides a
+general evaluation harness. ESP asks which network to try next when model calls have a budget.
 
-This project adds that missing half:
+ESP adds three pieces:
 
 1. **Measure** any neuro-san network on questions with checkable answers: accuracy, tokens,
    dollars, model calls and agent count.
@@ -28,7 +28,45 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
-## Headline: better on all four at once
+## Architecture
+
+```mermaid
+flowchart LR
+    C[Provider, corpus, task split and budget] --> G[Candidate graph and HOCON]
+    G --> E[Neuro-SAN evaluator]
+    E --> M[Answers, usage and run records]
+    M --> P[Surrogate and fitness]
+    P --> S[Mutation and candidate selection]
+    S --> G
+    S --> H[Held-out comparison]
+    H --> R[Recorded Web replay]
+    G --> T[Studio graph browser]
+```
+
+The paid or free-tier evaluation path calls the selected model through
+Neuro-SAN. The offline search uses stored measurements, and the replay presents
+saved results. See [the design notes](docs/DESIGN.md) for the search operators
+and fitness.
+
+**Predictor and prescription.** Gradient-boosted regressors learn measured
+outcomes from graph features such as agent count, depth, branching, search
+access and model tiers. The accuracy predictor passes the shuffled-target
+check on the committed sample. The token predictor fails that check and its
+predictions are excluded from ranking. Prescription in the evolutionary loop
+is graph mutation followed by selection under predicted fitness. A separate
+learned per-question Prescriptor did not pass its held-out test.
+
+## Start here for technical review
+
+- Follow the [reviewer guide](docs/SUBMISSION.md) to open the recorded comparison and browse the
+  registered networks in Studio. The replay does not require a provider key.
+- Rebuild the recorded comparisons with `make same-model` and `make all-four`. The historical
+  model-matched run found 14.6% lower cost per question for the two-agent `2cc4` network, with
+  82.0% accuracy versus Designer's 84.0%. The accuracy difference was inconclusive.
+- Use `make validate` for the offline release checks. Keep a new live experiment in a separate
+  output directory and preserve its run manifest, raw results, and stop reason.
+
+## Historical comparison: accuracy, tokens, cost and agents
 
 On the 100 judge questions it was never chosen on, asked twice at the same hour, `2cc4` with
 its Researcher on `gpt-4o-mini` and a calculator on its Coordinator beat the designer's shape on
@@ -43,6 +81,9 @@ marks were [pushed before it ran](docs/ALL-FOUR.md).
 | Cost per correct answer | **$0.00077** | $0.00175 |
 | Agents | **2** | 4 |
 | Fitness, tokens / dollars | **+0.9192 / +0.9292** | +0.7757 / +0.7917 |
+
+This comparison changes the network, model assignment and tool access together. The
+[same-model experiment](docs/SAME-MODEL.md) tests a narrower question about network design.
 
 - **All five pass marks hold.** Right more often on 23 questions against 3: sign test
   p = 0.0001, +14.5 points with a 95% interval of +8.0 to +21.0. Fewer tokens in 23 of the 25
@@ -86,8 +127,8 @@ hand-written network in the shape neuro-san's designer builds:
   than the last few points of accuracy, use the router below.
 - **It needs the stronger model on its Researcher.** With every agent of both networks on
   `gpt-5.4-nano`, `2cc4` scored 82.0% on these questions against 84.0%, a difference no test can
-  tell from noise (p = 0.5034). Its two-agent shape makes it cheaper; the Researcher's model makes
-  it more accurate. [Same model, half the agents](#same-model-half-the-agents) has that test.
+  distinguish here (p = 0.5034). The two-agent configuration cost 14.6% less per question in
+  that run. [Same model, half the agents](#same-model-half-the-agents) has the paired comparison.
 - **It was chosen on different questions.** Every decision was made on the 60 `meridian-select`
   questions. The judge questions come from the other half of the generated company.
 - **Where `2cc4` came from.** It is the hand-written `flat_pair` seed with its Arithmetic agent
@@ -329,7 +370,8 @@ validity gate, what the Predictor is and is not, and the service.
 
 ## Quick start
 
-Python 3.12+. Nothing in this section needs an account, a key, or a network.
+Python 3.12+. The installation downloads dependencies. The following verification and
+replay commands use local data and require no API key.
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
@@ -342,19 +384,56 @@ make uncertainty # whether two runs agree, as a gate and as a flag, from the com
 make holdout     # select on half the questions, judge on the other half
 ```
 
+On Windows, run these commands in WSL with Python 3.12 and GNU Make. Clone
+under your Linux home directory and create the virtual environment there.
+Use the Windows browser to open the localhost URLs printed by the services.
+
+The container installs `requirements.lock` into a separate runtime environment.
+Use the developer install above for Studio. Its gTTS dependency requires a
+different Click version from the runtime lock.
+
 `make offline` trains the Predictor on the 12 committed measurements in
 `tests/fixtures/cache/` and evolves against them.
 
-### With a key
-
-Runs on whichever provider's key is present in `.env` (`.env.example` lists them), chosen the
-way neuro-san-studio chooses:
+To inspect the historical Designer–ESP comparison in a browser, start the
+replay-only server and open `http://localhost:7860`:
 
 ```bash
-cp .env.example .env      # uncomment your provider's key line; .env is gitignored
+ESP_WEB_REPLAY_ONLY=1 python apps/web/serve.py
+```
+
+The replay displays scores, missing trials, recorded answers, tokens and cost
+from the committed artifacts. It needs no key and exposes no live model routes.
+
+See the [reviewer guide](docs/SUBMISSION.md) for the standalone website, the
+Neuro-SAN Studio walkthrough, and the evidence behind each comparison.
+
+### With a key
+
+Choose a provider by setting `ESP_PROVIDER` in your local `.env`. Set the matching key there
+or through your shell's secret store. If you also set `ESP_DEFAULT_MODEL`, use a model from
+the same provider. Existing shell variables take precedence over values in `.env`.
+
+| Provider | `ESP_PROVIDER` | Key variable | Additional install |
+| --- | --- | --- | --- |
+| OpenAI / GPT | `openai` | `OPENAI_API_KEY` | Included |
+| Anthropic / Claude | `anthropic` | `ANTHROPIC_API_KEY` | Included |
+| Google / Gemini | `gemini` | `GOOGLE_API_KEY` | Included |
+| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `pip install -e ".[openrouter]"` |
+
+The Web app also supports an invited reviewer mode where each visitor enters
+their own Gemini, OpenAI, Anthropic or OpenRouter key for one question. Enable
+it with `ESP_WEB_BYOK=1` and a private `ESP_WEB_TOKEN`. See the
+[reviewer deployment setup](deploy/huggingface/README.md#reviewer-keys).
+
+```bash
+cp -n .env.example .env   # edit locally; .env is gitignored
 make check-key            # asks the provider whether the key works
 make smoke                # four questions to the served network, end to end
 ```
+
+`make smoke` makes live model calls. Their cost depends on the selected model and provider.
+Use `make all-four` to replay the historical comparison from committed measurements.
 
 `make smoke` and the web page (`python apps/web/serve.py`) serve **`2cc4` with its Researcher
 promoted**, at the 10 documents a search it was judged with. On a provider other than OpenAI

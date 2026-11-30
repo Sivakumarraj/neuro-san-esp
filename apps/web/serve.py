@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -31,8 +32,9 @@ sys.path.insert(0, str(ROOT))
 
 import json  # noqa: E402
 import logging  # noqa: E402
+from typing import Literal  # noqa: E402
 
-from pydantic import BaseModel, Field  # noqa: E402
+from pydantic import BaseModel, Field, SecretStr  # noqa: E402
 
 from esp.config import bootstrap  # noqa: E402
 
@@ -60,14 +62,29 @@ try:
 except ImportError:                 # the page cannot run without fastapi anyway
     Request = None
 
+from apps.web import byok  # noqa: E402
 from esp.config import key_name_for, key_problem  # noqa: E402
 from esp.eval import corpus_tool, measurements  # noqa: E402
-from esp.eval.runner import _ask, never_answered, write_network  # noqa: E402
+from esp.eval.runner import (  # noqa: E402
+    DailyQuotaExhausted,
+    _ask,
+    daily_quota_exhausted,
+    never_answered,
+    write_network,
+)
 from esp.eval.tasks import TASKS, score  # noqa: E402
 from esp.evolve import paid  # noqa: E402
 from esp.genome.definition import Genome  # noqa: E402
 from esp.genome.seeds import SEEDS  # noqa: E402
-from esp.measure import BUILTIN, Candidate, SuiteError, catalog, pareto, parse_suite  # noqa: E402
+from esp.measure import (  # noqa: E402
+    BUILTIN,
+    Candidate,
+    Report,
+    SuiteError,
+    catalog,
+    pareto,
+    parse_suite,
+)
 from esp.measure import measure as measure_network  # noqa: E402
 from esp.service.state import Evaluated, ServiceState  # noqa: E402
 from esp.serving import (  # noqa: E402
@@ -314,13 +331,32 @@ def run_job(job: dict, chosen: list[Candidate], tasks: list, suite: str) -> None
         job["done"] += 1
 
     try:
-        for candidate in chosen:
+        for index, candidate in enumerate(chosen):
             job["current"] = candidate.name
             before = job["done"]
             try:
                 report = measure_network(candidate.hocon, tasks, suite=suite, on_result=tick)
                 job["reports"].append({"id": candidate.id, "name": candidate.name,
                                        **report.as_dict()})
+            except DailyQuotaExhausted as exc:
+                job["error"] = public_error(str(exc))[:300]
+                partial = {}
+                if exc.run is not None:
+                    run = exc.run
+                    partial = Report(
+                        network=candidate.hocon, suite=suite, results=run.results,
+                        tokens=run.tokens, cost=run.cost, seconds=run.seconds,
+                        requests=run.requests, questions={t.task_id: t.question for t in tasks},
+                        expected={t.task_id: t.answer for t in tasks},
+                    ).as_dict()
+                job["reports"].append({"id": candidate.id, "name": candidate.name,
+                                       **partial, "status": "blocked", "error": job["error"]})
+                for remaining in chosen[index + 1:]:
+                    job["reports"].append({"id": remaining.id, "name": remaining.name,
+                                           "status": "unattempted", "error": "Quota exhausted"})
+                pareto(job["reports"])
+                job["state"] = "error"
+                return
             except (OSError, SuiteError) as exc:
                 job["reports"].append({"id": candidate.id, "name": candidate.name,
                                        "error": public_error(str(exc))[:300]})
@@ -426,6 +462,12 @@ class Question(BaseModel):
     # Refused above the length /ask would send, rather than accepted and cut:
     # questions of 1,001 to 4,000 characters were silently shortened.
     question: str = Field(max_length=MAX_QUESTION_CHARS)
+
+
+class ReviewerQuestion(Question):
+    provider: Literal["gemini", "openai", "anthropic", "openrouter"]
+    network: Literal["designer", "2cc4"]
+    key: SecretStr = Field(min_length=20, max_length=512)
 
 
 class MeasureRequest(BaseModel):
@@ -569,6 +611,8 @@ def page() -> str:
 # three providers use for it. Checked in order: an expired key can also be
 # reported alongside a 404 for the model it was trying to reach.
 _FAILURE_HINTS = (
+    (("No fully-specified LLM found in llm_config or fallbacks",),
+     "Could not initialize the configured model. Check the model and provider driver."),
     (("UNAUTHENTICATED", "API key not valid", "PERMISSION_DENIED",
       "authentication_error", "Incorrect API key", "invalid x-api-key"),
      "The provider rejected the key. Fix it in .env, run `make check-key`, "
@@ -577,7 +621,7 @@ _FAILURE_HINTS = (
     (("environment variable must be correctly set", "credit balance", "Insufficient credits"),
      "The provider refused the key, or the account is out of credit. Check both "
      "in the provider's console, run `make check-key`, then restart this server."),
-    (("RESOURCE_EXHAUSTED", "429", "rate_limit", "quota"),
+    (("RESOURCE_EXHAUSTED", "429", "rate_limit", "quota", "free-models-per-day"),
      "The key's rate or daily limit is used up. Wait and ask again; on a free "
      "Gemini key, GOOGLE_API_KEYS spreads the day over several projects."),
     (("NOT_FOUND", "not_found_error", "model_not_found", "does not exist"),
@@ -612,15 +656,69 @@ def _charge_retry() -> bool:
         return True
 
 
-def build_app():
+@lru_cache(maxsize=1)
+def recorded_comparison() -> str:
+    """Render the public study from fixed, committed artifacts."""
+    from html import escape
+
+    folder = ROOT / "results" / "all-four"
+    study = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    judge = study["sets"]["judge"]
+    totals = []
+    details = []
+    for label, name in (("designer", "Designer baseline"), ("c3", "ESP-selected C3")):
+        row = judge["networks"][label]
+        missing = judge["missing_runs"].get(label, 0)
+        totals.append(
+            f"<tr><th scope=row>{name}</th><td>{row['correct']}/{row['question_runs']}</td>"
+            f"<td>{missing} unrecorded</td><td>{row['tokens_per_question']:,.0f}</td>"
+            f"<td>${row['dollars_per_question']:.5f}</td></tr>"
+        )
+        path = folder / "judge-2026-11" / f"{label}.jsonl"
+        answers = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            batch = json.loads(line)
+            for result in batch["results"]:
+                trial = f"{result['task_id']} · repeat {batch['repeat']}"
+                answer = result["answer"] or result["error"] or "No recorded reply"
+                verdict = ("Unfinished" if result["infrastructure"] else
+                           "Correct" if result["correct"] else "Wrong")
+                answers.append(f"<tr><td>{escape(trial)}</td><td>{verdict}</td>"
+                               f"<td>{escape(answer)}</td></tr>")
+        details.append(f"<details><summary>{name} answers</summary><table>"
+                       "<tr><th>Task</th><th>Outcome</th><th>Recorded reply</th></tr>"
+                       f"{''.join(answers)}</table></details>")
+    return ("<!doctype html><html lang=en><meta charset=utf-8>"
+            '<meta name=viewport content="width=device-width,initial-scale=1">'
+            "<title>Neuro-SAN ESP recorded comparison</title>"
+            "<style>body{font:1rem/1.5 system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}"
+            "table{border-collapse:collapse;width:100%}td,th{padding:.45rem;text-align:left;"
+            "border-bottom:1px solid gray}summary{cursor:pointer;margin-top:1rem}</style>"
+            "<main><h1>Designer vs. ESP</h1><p>Recorded paid experiment. "
+            "Replay uses committed artifacts and makes no model calls.</p>"
+            "<p>100 judge questions, two planned repeats per network. Agent models, topology "
+            "and tool access varied together. The experiment measures those configurations.</p>"
+            "<table><caption>Judge suite results</caption><thead><tr><th>Network</th>"
+            "<th>Correct / recorded</th><th>Missing</th><th>Tokens / question</th>"
+            "<th>Cost / question</th></tr></thead><tbody>"
+            f"{''.join(totals)}</tbody></table>{''.join(details)}</main></html>")
+
+
+def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
     from fastapi import FastAPI
     from fastapi.exceptions import RequestValidationError
-    from fastapi.responses import HTMLResponse, JSONResponse
+    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+
+    reviewer_keys = reviewer_keys and not replay_only
+    if reviewer_keys and not ACCESS_TOKEN.strip():
+        raise ValueError("ESP_WEB_BYOK requires ESP_WEB_TOKEN")
+    reviewer_slot = threading.BoundedSemaphore(1)
 
     # No /docs, /redoc or /openapi.json: they described every paid endpoint to
     # anyone, and /openapi.json answered 500.
     app = FastAPI(title="neuro-san-esp champion", docs_url=None, redoc_url=None,
                   openapi_url=None)
+    replay_home = recorded_comparison() if replay_only else None
 
     @app.middleware("http")
     async def guard(request, call_next):
@@ -631,6 +729,12 @@ def build_app():
         request_id = supplied if _REQUEST_ID.fullmatch(supplied) else uuid.uuid4().hex[:12]
         started = time.monotonic()
         response = await _guarded(request, call_next)
+        if reviewer_keys:
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
+                "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            )
         response.headers["X-Request-ID"] = request_id
         logger.info("%s %s %s %.0fms id=%s", request.method, request.url.path,
                     response.status_code, (time.monotonic() - started) * 1000, request_id)
@@ -638,7 +742,8 @@ def build_app():
 
     async def _guarded(request, call_next):
         """The checks themselves, apart from the logging around them."""
-        if request.method == "POST" and not authorized(request.headers.get("authorization", "")):
+        if (not replay_only and request.method == "POST"
+                and not authorized(request.headers.get("authorization", ""))):
             return JSONResponse({"error": "this deployment needs an access token"},
                                 status_code=401)
         if request.method == "POST":
@@ -661,15 +766,70 @@ def build_app():
         return JSONResponse({"error": f"invalid request: {', '.join(fields)}"}, status_code=422)
 
     @app.get("/", response_class=HTMLResponse)
-    def index() -> str:
-        return page()
+    def index():
+        if reviewer_keys:
+            return FileResponse(Path(__file__).with_name("byok.html"), media_type="text/html")
+        return replay_home if replay_home is not None else page()
+
+    @app.get("/replay", response_class=HTMLResponse)
+    def replay() -> str:
+        return recorded_comparison()
 
     @app.get("/health")
     def health() -> dict:
+        if replay_only:
+            return {"ok": True, "mode": "replay"}
+        if reviewer_keys:
+            return {"ok": True, "mode": "reviewer-keys"}
         return {"ok": True, "champion": NAME,
                 "measured": RECORD is not None or JUDGED is not None,
                 "judged_held_out": JUDGED is not None,
                 "asked": _asked["count"], "cap": MAX_QUESTIONS}
+
+    if replay_only:
+        return app
+
+    if reviewer_keys:
+        @app.get("/assets/byok.js")
+        def reviewer_script():
+            return FileResponse(Path(__file__).with_name("byok.js"), media_type="text/javascript")
+
+        @app.get("/api/reviewer-example")
+        def reviewer_example():
+            return {"question": display_question(SHOWCASE[0])}
+
+        @app.post("/ask")
+        def reviewer_ask(payload: ReviewerQuestion, request: Request):
+            key = payload.key.get_secret_value().strip()
+            key_name, _ = byok.PROVIDERS[payload.provider]
+            question = payload.question.strip()
+            if not question or key_problem(key, key_name):
+                return JSONResponse({"error": "Check the question and selected provider key."}, 400)
+            if not reviewer_slot.acquire(blocking=False):
+                return JSONResponse({"error": "Another reviewer is running a question."}, 429)
+            try:
+                with _budget_lock:
+                    _roll_day()
+                    if _asked["count"] >= MAX_QUESTIONS or _over_client_limit(client_key(request)):
+                        return JSONResponse({"error": "This demo reached its request limit."}, 429)
+                    _asked["count"] += 1
+                    _save_spend()
+                result = byok.ask(payload.provider, key, payload.network, question)
+            finally:
+                reviewer_slot.release()
+            status = result.get("status")
+            if status == "quota":
+                return JSONResponse({"error": "The provider's daily quota is exhausted."}, 429)
+            if status == "timeout":
+                return JSONResponse({"error": "The network took too long to answer."}, 504)
+            if status == "provider_error":
+                return JSONResponse(
+                    {"error": "The provider failed. Check your key and model access."},
+                    502,
+                )
+            return result
+
+        return app
 
     @app.post("/ask")
     def ask(payload: Question, request: Request = None) -> JSONResponse:
@@ -713,7 +873,8 @@ def build_app():
         fallback = None
         router = (SERVED.genome.agents[SERVED.genome.top].model
                   or SERVED.genome.default_model)
-        if (never_answered(answer) and unavailable(answer) and FALLBACK_HOCON
+        if (never_answered(answer) and not daily_quota_exhausted(answer)
+                and unavailable(answer) and FALLBACK_HOCON
                 and _charge_retry()):
             try:
                 retry, _, retry_seconds = _ask(FALLBACK_HOCON, question)
@@ -825,14 +986,18 @@ def build_app():
         return JSONResponse({"job": job_id, "runs": runs})
 
     @app.get("/api/jobs/{job_id}")
-    def job_status(job_id: str) -> JSONResponse:
+    def job_status(job_id: str, request: Request) -> JSONResponse:
+        if not authorized(request.headers.get("authorization", "")):
+            return JSONResponse({"error": "this deployment needs an access token"},
+                                status_code=401)
         job = _jobs.get(job_id)
         if job is None:
             return JSONResponse({"error": "no such measurement"}, status_code=404)
         # Reports carry every network's replies and every provider error as they
         # came back, so a key a provider echoed would reach whoever holds the
         # link. Masked here, on the one way out.
-        return JSONResponse(json.loads(redact(json.dumps(job))))
+        return JSONResponse(json.loads(redact(json.dumps(job))),
+                            headers={"Cache-Control": "no-store"})
 
     return app
 
@@ -858,24 +1023,38 @@ def main() -> int:
     # holding only a Claude key refused to start at all.
     wanted = key_name_for(SERVED.genome.default_model)
     problem = key_problem(os.environ.get(wanted or "", ""), wanted or "")
-    if wanted is None or problem:
+    replay_only = os.environ.get("ESP_WEB_REPLAY_ONLY") == "1"
+    reviewer_keys = not replay_only and os.environ.get("ESP_WEB_BYOK") == "1"
+    if reviewer_keys and not ACCESS_TOKEN.strip():
+        print("ESP_WEB_BYOK requires ESP_WEB_TOKEN.", file=sys.stderr)
+        return 1
+    if not replay_only and not reviewer_keys and (wanted is None or problem):
         print(f"{wanted or 'no provider key'} is {problem or 'unknown'} -- the "
               "page would load and every question would fail. Put the key in "
               ".env; see .env.example.", file=sys.stderr)
         return 1
     import uvicorn
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    serve_at_judged_width()
+    if not replay_only:
+        serve_at_judged_width()
     port = int(os.environ.get("PORT", "7860"))
-    print(f"champion={NAME} measured={RECORD is not None or JUDGED is not None} "
-          f"search_results={corpus_tool.MAX_RESULTS} "
-          f"provider={SERVED.provider} retargeted={SERVED.retargeted} port={port}")
+    if replay_only:
+        print(f"mode=replay port={port}")
+    elif reviewer_keys:
+        print(f"mode=reviewer-keys port={port}")
+    else:
+        print(f"champion={NAME} measured={RECORD is not None or JUDGED is not None} "
+              f"search_results={corpus_tool.MAX_RESULTS} "
+              f"provider={SERVED.provider} retargeted={SERVED.retargeted} port={port}")
     # Never let uvicorn rewrite the client address from X-Forwarded-For: it
     # trusts the header from 127.0.0.1 by default, so behind a local proxy every
     # visitor chose their own address and their own hourly share. client_key
     # reads the header itself, and only when ESP_WEB_TRUST_PROXY says to.
-    uvicorn.run(build_app(), host="0.0.0.0", port=port, log_level="info",
-                proxy_headers=False)
+    # Paid-run reservations and job state are process-local. Ignore
+    # WEB_CONCURRENCY so this entry point cannot split those limits.
+    uvicorn.run(build_app(replay_only=replay_only, reviewer_keys=reviewer_keys),
+                host="0.0.0.0", port=port, log_level="info",
+                proxy_headers=False, workers=1)
     return 0
 
 

@@ -97,6 +97,22 @@ def test_the_evaluator_is_served_and_reachable_from_the_ui(tmp_path, monkeypatch
     assert '"public": true' in line, line
 
 
+def test_openrouter_studio_evaluator_uses_the_selected_model(tmp_path, monkeypatch, records):
+    from pyhocon import ConfigFactory
+
+    monkeypatch.setattr(serve_studio, "REGISTRY", tmp_path)
+    monkeypatch.setenv("ESP_PROVIDER", "openrouter")
+    monkeypatch.setenv("ESP_DEFAULT_MODEL", "openrouter/free")
+    _written, manifest = serve_studio.write(records)
+    entries = ConfigFactory.parse_file(manifest)
+    assert entries['"studio_evaluator.hocon"'].get_bool("public")
+    assert '"evaluator.hocon"' not in entries
+    evaluator = ConfigFactory.parse_file(tmp_path / "studio_evaluator.hocon")
+    assert evaluator.get_string("llm_config.model_name") == "openrouter/free"
+    assert "fallbacks" not in evaluator.get_config("llm_config")
+    assert {tool["name"] for tool in evaluator["tools"]} >= {"ListNetworks", "MeasureNetworks"}
+
+
 def test_every_served_network_renders_as_a_real_neuro_san_network(
         tmp_path, monkeypatch, records):
     """Not a mock-up: each file is the genome that earned the score, in the

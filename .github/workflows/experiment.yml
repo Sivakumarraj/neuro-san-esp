@@ -61,12 +61,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The newest finished run that saved a cache. A run that stopped at the key
-          # check saved nothing, so older runs are tried until one has the artifact.
-          for run_id in $(gh run list --workflow experiment.yml --limit 20 \
-              --json databaseId,status --jq '.[] | select(.status == "completed") | .databaseId'); do
+          # A cache belongs to the same repository, workflow and source revision.
+          for run_id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow experiment.yml \
+              --event workflow_dispatch --commit "$GITHUB_SHA" --status completed --limit 20 \
+              --json databaseId --jq '.[].databaseId'); do
             if gh run download "$run_id" --name experiment-state --dir state-restore 2>/dev/null; then
-              tar -xzf state-restore/experiment-state.tgz
+              python - <<'PY'
+          import tarfile
+          from pathlib import PurePosixPath
+
+          roots = ((".esp-cache",), ("results", "experiment"))
+          with tarfile.open("state-restore/experiment-state.tgz", "r:gz") as archive:
+              members = archive.getmembers()
+              for member in members:
+                  parts = PurePosixPath(member.name).parts
+                  if (not any(parts[:len(root)] == root for root in roots)
+                      or ".." in parts or not (member.isdir() or member.isfile())):
+                      raise SystemExit("Experiment archive contains an unexpected member")
+              archive.extractall(members=members, filter="data")
+          PY
               echo "Restored the measurements saved by run $run_id"
               exit 0
             fi

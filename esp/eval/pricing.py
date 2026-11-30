@@ -42,6 +42,9 @@ PRICES: dict[str, tuple[float, float]] = {
     # Read 2026-11-07. The same figures neuro-san 0.7.5 prices it at in its own
     # default_llm_info.hocon, so the plan and neuro-san's count agree.
     "gpt-4o-mini": (0.15, 0.60),
+    # OpenRouter standard token rates checked 2026-11-29.
+    # https://openrouter.ai/openai/gpt-5.4-nano/pricing
+    "openrouter/openai/gpt-5.4-nano": (0.20, 1.25),
 }
 # Blended $/M tokens measured on committed Gemini runs (0.29 to 0.50 across
 # networks, depending on which model the router runs).

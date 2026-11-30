@@ -1,5 +1,5 @@
 """The head-to-head: the designer's network against the search's champion, on
-questions neither was chosen on, repeated, under a hard spending cap.
+questions neither was chosen on, repeated, under an estimated spending threshold.
 
 Why this exists. The committed result -- an evolved network ahead of the
 designer on the seventeen built-in questions -- was selected and scored on the
@@ -90,6 +90,20 @@ def contenders() -> list[Contender]:
     ]
 
 
+def review_pair() -> list[Contender]:
+    """Designer and the earlier 2cc4 topology on one configured model."""
+    from esp.evolve import paid
+    from esp.genome.definition import DEFAULT_MODEL
+    from esp.serving import retarget
+
+    return [
+        Contender("designer", retarget(paid.judged_designer(), DEFAULT_MODEL, DEFAULT_MODEL),
+                  f"historical Designer {paid.DESIGNER_HASH}, model matched"),
+        Contender("2cc4", retarget(paid.winner(), DEFAULT_MODEL, DEFAULT_MODEL),
+                  f"historical 2cc4 {paid.WINNER_HASH}, model matched"),
+    ]
+
+
 def estimate_cost(contender: Contender, questions: int,
                   tokens_per_question: int = TOKENS_PER_QUESTION) -> float:
     """Dollars for `questions` question-runs, from list prices."""
@@ -110,9 +124,11 @@ class Plan:
     repeats: int
     budget: float
     field_: list[Contender] = field(default_factory=list)
+    chunk_size: int = CHUNK
 
     def chunks(self) -> list[list[Task]]:
-        return [self.tasks[i:i + CHUNK] for i in range(0, len(self.tasks), CHUNK)]
+        return [self.tasks[i:i + self.chunk_size]
+                for i in range(0, len(self.tasks), self.chunk_size)]
 
     def order(self) -> list[tuple[int, int, Contender]]:
         """(repeat, chunk index, contender), interleaved, alternating which
@@ -135,7 +151,7 @@ class Plan:
                  f"{self.repeats} repeats = {len(self.tasks) * len(self.field_) * self.repeats}"
                  " question-runs",
                  f"estimated ${self.estimate():.2f} at {TOKENS_PER_QUESTION:,} tokens a "
-                 f"question; hard cap ${self.budget:.2f}"]
+                 f"question; batch threshold ${self.budget:.2f}"]
         for c in self.field_:
             lines.append(f"  {c.label:9} {c.genome_hash}  {c.origin}")
             for agent, model in c.models().items():
@@ -220,19 +236,24 @@ class Log:
         self.rows.append(row)
 
 
-def run(plan: Plan, measure: Measure, log: Log, say=print) -> str:
+def run(plan: Plan, measure: Measure, log: Log, say=print, *,
+        max_batches: int | None = None) -> str:
     """Measure the plan until it is done or the cap would be crossed.
 
-    Returns why it stopped: "done", "budget" or the error that stopped it.
+    Returns "done", "budget", "batch_limit", or the error that stopped it.
     """
     clash = log.clash(plan)
     if clash:
         say(f"stopping: {clash}")
         return f"ValueError: {clash}"
     chunks = plan.chunks()
+    batches = 0
     for repeat, index, contender in plan.order():
         if log.done(repeat, index, contender):
             continue
+        if max_batches is not None and batches >= max_batches:
+            say("paused at the invocation batch limit")
+            return "batch_limit"
         chunk = chunks[index]
         mine = [r for r in log.rows if r["genome_hash"] == contender.genome_hash]
         # Priced at the dearest chunk so far, not the mean: after cheap chunks a
@@ -250,6 +271,7 @@ def run(plan: Plan, measure: Measure, log: Log, say=print) -> str:
             return f"{type(exc).__name__}: {exc}"
         log.add({"label": contender.label, "genome_hash": contender.genome_hash,
                  "repeat": repeat, "chunk": index, **outcome})
+        batches += 1
         right = sum(r["correct"] for r in outcome["results"])
         say(f"{contender.label:9} repeat {repeat} chunk {index:2}: {right}/{len(chunk)}  "
             f"{outcome['tokens']:,} tokens  ${outcome['cost']:.4f}  "
