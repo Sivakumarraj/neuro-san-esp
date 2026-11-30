@@ -60,11 +60,38 @@ learned per-question Prescriptor did not pass its held-out test.
 
 - Follow the [reviewer guide](docs/SUBMISSION.md) to open the recorded comparison and browse the
   registered networks in Studio. The replay does not require a provider key.
+- See the [latest live readings](#latest-live-readings-gemini-free-tier) for the matched
+  Designer and `2cc4` comparison on Gemini 3.5 Flash-Lite.
 - Rebuild the recorded comparisons with `make same-model` and `make all-four`. The historical
   model-matched run found 14.6% lower cost per question for the two-agent `2cc4` network, with
   82.0% accuracy versus Designer's 84.0%. The accuracy difference was inconclusive.
 - Use `make validate` for the offline release checks. Keep a new live experiment in a separate
   output directory and preserve its run manifest, raw results, and stop reason.
+
+## Latest live readings (Gemini Free tier)
+
+On November 30, 2026, Designer and `2cc4` answered the same 12 held-out
+Meridian Review questions once each. All agents were configured for
+`gemini-3.5-flash-lite`, and both networks retrieved up to 10 documents per
+search. All 24 trials completed with one Free-tier key.
+
+| Metric | Designer | `2cc4` |
+| --- | --- | --- |
+| Correct answers | 11/12 (91.7%) | 12/12 (100.0%) |
+| Recorded model calls | 103 | 90 |
+| Total tokens | 43,952 | 44,508 |
+| Tokens per question | 3,663 | 3,709 |
+| Summed trial time | 397.17 s | 376.48 s |
+| Modeled list-price cost | $0.020079 | $0.019895 |
+
+`2cc4` made 13 fewer calls and used 1.27% more tokens. The networks differed
+in correctness on one question, so the accuracy comparison was inconclusive
+(paired exact sign test, p = 1.0). The dollar figures are telemetry estimates
+based on list prices. The run used Google's Free tier.
+
+[Run evidence](results/meridian-review/gemini-2026-11-30.json) and the
+[reviewer guide](docs/SUBMISSION.md) record the settings and reproduction
+command. The paid studies below use separate cohorts and configurations.
 
 ## Historical comparison: accuracy, tokens, cost and agents
 
