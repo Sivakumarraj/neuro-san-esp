@@ -18,7 +18,7 @@ ESP adds three pieces:
    dollars, model calls and agent count.
 2. **Search** for a better network, using the surrogate-assisted structure of **ESP**
    (Evolutionary Surrogate-assisted Prescription): measure a few networks for real, train a
-   Predictor on them, rank thousands of mutants for free, and pay only for the most promising.
+   Predictor on them, rank thousands of mutants for free, and evaluate selected candidates for real.
 3. **Serve** the winner: a browser page, neuro-san's accelerator UI, or a plain neuro-san
    registry.
 
@@ -61,7 +61,9 @@ learned per-question Prescriptor did not pass its held-out test.
 - Follow the [reviewer guide](docs/SUBMISSION.md) to open the recorded comparison and browse the
   registered networks in Studio. The replay does not require a provider key.
 - See the [latest live readings](#latest-live-readings-gemini-free-tier) for the matched
-  Designer and `2cc4` comparison on Gemini 3.5 Flash-Lite.
+  Designer and `2cc4` comparison on Gemini 3.5 Flash-Lite, and the
+  [final run and release verification](#final-run-and-release-verification-november-30-2026)
+  for the completed engineering checks and remaining gates.
 - Rebuild the recorded comparisons with `make same-model` and `make all-four`. The historical
   model-matched run found 14.6% lower cost per question for the two-agent `2cc4` network, with
   82.0% accuracy versus Designer's 84.0%. The accuracy difference was inconclusive.
@@ -92,6 +94,93 @@ based on list prices. The run used Google's Free tier.
 [Run evidence](results/meridian-review/gemini-2026-11-30.json) and the
 [reviewer guide](docs/SUBMISSION.md) record the settings and reproduction
 command. The paid studies below use separate cohorts and configurations.
+
+## Final run and release verification (November 30, 2026)
+
+The final review combined a live, model-pinned comparison with local release
+validation. These are different kinds of evidence: a measured benchmark,
+historical log reconstruction, offline tests, and infrastructure smoke tests.
+
+### What the measurements establish
+
+- **Latest live Gemini comparison:** all 24 trials completed, with 193 recorded
+  model calls. The two-agent `2cc4` used fewer calls, but slightly more tokens.
+  Its one additional correct answer is not a statistically established gain.
+  The run manifest records configured models; provider-reported model identity
+  was verified in a separate, later one-call smoke test.
+- **Historical paid C3 comparison:** 187/200 versus 151/188 recorded Designer
+  outcomes, with 12 missing Designer trials. The configuration changed
+  topology, model assignment and calculator access together. The fresh
+  replication was 71/80 versus 60/80, with an inconclusive accuracy difference.
+- **Historical paid matched-model comparison:** 164/200 versus 168/200 on
+  GPT-5.4 Nano, with 14.6% lower tokens and cost per question for `2cc4`.
+  The accuracy result does not establish superiority or equivalence.
+- **Historical promoted-Researcher comparison:** 94.5% versus 84.0% accuracy
+  and approximately 37% fewer tokens, but 94% higher cost per question.
+  This is a different configuration from C3 and the same-model comparison.
+- **Earlier OpenRouter Free-tier pilot:** both networks answered 4/4 correctly.
+  The legacy pruned champion used 37,196 tokens across 43 calls, versus
+  Designer's 27,854 tokens across 34 calls. This was a separate comparison,
+  not the latest matched `2cc4` run. Incomplete quota and missing-driver
+  attempts do not support a score.
+
+### Engineering verification
+
+The November 30 local release records report:
+
+- Full then-current validation: 1,066 tests passed, two skipped, with lint,
+  Markdown and HOCON checks passing. The offline check ranked 200 candidates
+  with zero provider calls. The Predictor was trained on 12 cached evaluations;
+  its accuracy model beat the shuffled-target check, while its token model
+  failed and was excluded from ranking. Predicted fitness is not a measured score.
+- A clean checkout with the release patch passed 208 focused tests, with two
+  skips. The later reviewer-key update passed 119 focused tests, with two
+  skips; these are separate test runs, not additional unique tests.
+- The locked production environment matched 119 pinned dependencies and
+  passed dependency checks. The reviewer Docker image built and started.
+  Health, reviewer UI, replay and assets returned HTTP 200; unauthenticated
+  requests returned HTTP 401 and an invalid key returned HTTP 400 in the
+  container smoke test, with zero model calls.
+- Keyless replay returned recorded results and rejected live generation
+  with HTTP 404. A separate authenticated Web request returned HTTP 200
+  with a correct Gemini answer; the unauthenticated request returned HTTP 401.
+- Studio discovered the held-out registries and a live one-shot request to
+  `h1_heldout_2cc4` returned a correct Gemini answer with HTTP 200.
+  Invited reviewer mode also answered a live Gemini question correctly
+  with four calls and 1,223 tokens.
+- Gemini, OpenAI, Anthropic and OpenRouter are implemented in the Web
+  reviewer flow. The new Gemini route was verified live; the other three
+  reviewer-key routes were verified offline with simulated responses.
+  This is not a four-provider live benchmark.
+
+The benchmark readings can be inspected in the
+[committed Gemini run evidence](results/meridian-review/gemini-2026-11-30.json).
+Reconstruct the historical studies from their committed logs with
+`make same-model` and `make all-four`. Follow the
+[reviewer guide](docs/SUBMISSION.md) for replay, Studio and live reproduction.
+The engineering smoke and validation counts above are from the archived
+local release records, not a claim that the current GitHub Actions run passed.
+
+### Remaining research and deployment gates
+
+- Run a held-out, equal-evaluation-budget comparison of surrogate-guided
+  search against random search. The historical paid winner was selected by
+  measurement, not by surrogate ranking; offline candidate scoring alone
+  cannot establish savings in live evaluation budget.
+- Replicate on additional task domains. The current measurements come from
+  the synthetic Meridian corpus, and the learned question-routing Prescriptor
+  did not establish a held-out improvement.
+- Deploy the live reviewer backend to durable HTTPS hosting, then verify
+  authenticated desktop and mobile walkthroughs, key isolation and spend
+  limits. The private Docker profile defaults to loopback, and in-process
+  reviewer concurrency is limited to one run per server process.
+- Use approved provider keys and budgets for further live experiments.
+  Free-tier telemetry at modeled list prices is not an actual invoice.
+
+The release demonstrates reproducible local evaluation, recorded replay,
+Studio integration and live Gemini execution. It does not establish
+production readiness, general accuracy superiority, or a measured
+surrogate-search advantage over random search.
 
 ## Historical comparison: accuracy, tokens, cost and agents
 
@@ -219,7 +308,7 @@ agent of both on `gpt-5.4-nano`, the 100 judge questions twice, both networks at
   p < 0.05. Fitness fails with it, because accuracy dominates the formula.
 - **The fresh questions lean the other way, no more significantly.** On F01 to F40, the same day
   at the same settings, `2cc4` scored 80.0% against 70.0% (p = 0.2101) at about the same cost.
-- **What it means.** The shape cuts tokens and cost by about 15% at no measurable loss of
+- **What it means.** The shape cuts tokens and cost by about 15%, with an inconclusive difference in
   accuracy, and the headline's accuracy needs the stronger model on the Researcher. No network
   here is better than the designer's shape on accuracy, tokens and cost at once.
 - **The measurement held.** The designer's shape scored 168/200 on judge, exactly what it scored
