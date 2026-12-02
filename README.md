@@ -161,6 +161,28 @@ Reconstruct the historical studies from their committed logs with
 The engineering smoke and validation counts above are from the archived
 local release records, not a claim that the current GitHub Actions run passed.
 
+#### Latest local verification (December 2, 2026)
+
+- **Runtime lock security fix:** updated `constraints.txt` and `requirements.lock`
+  to `soupsieve==4.0` (CVE-2026-126190, CVE-2026-126191, CVE-2026-126193) and
+  `tornado==6.6.1` (CVE-2026-126347). `pip-audit --requirement requirements.lock
+  --no-deps --progress-spinner off` reported `No known vulnerabilities found`,
+  and `pip check` reported no broken requirements.
+- **Static, HOCON and offline search checks:** `ruff check esp tests scripts apps`,
+  `pymarkdown --config .pymarkdownlint.yaml scan *.md docs/*.md`,
+  `hocon_validator_cli` on `registries/optimizer.hocon` and `registries/evaluator.hocon`,
+  and `scripts/offline_search.py --cache tests/fixtures/cache --pool 200` all passed
+  with zero paid API calls.
+- **Test suite and coverage (WSL Python 3.12):** `pytest tests -q --cov
+  --cov-report=term --cov-fail-under=85` reached **89.20% coverage** against the
+  85% gate (1,076 passed, 2 skipped, with 1 `.env`-dependent failure in
+  `tests/test_provider_switch.py` that passed 16/16 when re-run in the clean
+  checkout without `.env`).
+- **Local replay smoke (WSL, `ESP_WEB_REPLAY_ONLY=1`):** `GET /health` returned
+  HTTP 200 (`{"ok": true, "mode": "replay"}`), `GET /` returned HTTP 200, and
+  `POST /ask` returned HTTP 404. (Patched Docker container smoke was not run on
+  this Windows/WSL host because Docker is not installed locally.)
+
 ### Remaining research and deployment gates
 
 - Run a held-out, equal-evaluation-budget comparison of surrogate-guided

@@ -1,3 +1,5 @@
 # Floors that override what a dependency would otherwise resolve to. Read by
 # the requirements.lock recipe; see the comment at the top of that file.
 click==8.3.3
+soupsieve==4.0
+tornado==6.6.1
