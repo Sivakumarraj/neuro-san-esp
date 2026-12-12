@@ -80,6 +80,8 @@ learned per-question Prescriptor did not pass its held-out test.
 
 - Follow the [reviewer guide](docs/SUBMISSION.md) to open the recorded comparison and browse the
   registered networks in Studio. The replay does not require a provider key.
+  It pairs all 200 planned trials by question and repeat. Select **Show only
+  different outcomes or missing replies** to inspect disagreements.
 - See the [latest live readings](#latest-live-readings-gemini-free-tier) for the matched
   Designer and `2cc4` comparison on Gemini 3.5 Flash-Lite, and the
   [final run and release verification](#final-run-and-release-verification-november-30-2026)

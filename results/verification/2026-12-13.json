@@ -63,7 +63,17 @@
     ],
     "optimizer_scheduled": false,
     "health_probe_8081": "Windows SO_REUSEPORT unsupported",
-    "stopped": true
+    "stopped": true,
+    "simulated_http_restarts": {
+      "process_starts": 3,
+      "finished_questions": 17,
+      "interrupted_after_questions": 1,
+      "restored_state": "error",
+      "unauthorized_status": 401,
+      "overlap_status": 409,
+      "saved_reservation_count": 34,
+      "provider_calls": 0
+    }
   },
   "simulation": {
     "manifest": {

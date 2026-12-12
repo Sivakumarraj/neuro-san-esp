@@ -15,8 +15,11 @@ ESP_WEB_REPLAY_ONLY=1 python apps/web/serve.py
 ```
 
 Open `http://localhost:7860`. The site shows the recorded Designer versus ESP
-comparison and the outcome and reply per question and repeat. The replay runs
-without a key. See the [deployment instructions](../deploy/huggingface/README.md)
+comparison with each question and repeat on one row. The checkbox filters to
+different outcomes or missing replies. The replay runs without a key.
+
+To keep a standalone copy, open the replay and save the complete page as HTML.
+The replay needs no external scripts or assets. See the [deployment instructions](../deploy/huggingface/README.md)
 for packaging the same read-only site on Hugging Face Spaces.
 
 For a private reviewer demo, install `.[openrouter]` to enable all four

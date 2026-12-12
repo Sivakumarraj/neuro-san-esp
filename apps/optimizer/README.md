@@ -1,19 +1,22 @@
 # The Optimiser
 
-An agent network that searches for a better agent network, on a schedule, with
-nobody watching.
+The optimizer periodically selects and evaluates candidate agent networks.
+Each evaluation can consume provider quota. Capacity depends on the route,
+number of tasks and network size. Use `--no-optimizer` when generating a
+Studio manifest for inspection. Never enable a schedule merely to view graphs.
 
-It is the reason this repository is a service and not a script. The batch
-version — `scripts/run_esp.py` — plans a fixed number of generations and died
-every single time it was run, not from a bug but from arithmetic: the free tier
-allows 500 requests per day per model, one candidate costs about 165 of them, so
-a day buys three candidates and a four-generation run needs forty.
+The CLI and the Neuro-SAN coded tool let the wake acquire its lease before
+reading mutable state. Windows uses a byte-range lock and POSIX uses flock.
+Keep shared state on a local disk with one service owner. The
+[serving guide](../../SERVING.md) covers setup, budgets and recovery.
 
-**The daily cap is not an obstacle to a service. It is its rhythm.**
+The [latest offline verification](../../docs/proofs/2026-12-13.md) ranked
+200 candidates using historical measurements. The token predictor failed its
+shuffled-target check and was excluded. No live optimizer was scheduled.
 
 ## What one wake looks like
 
-```
+```text
 1.  take the lease            one optimiser at a time, or two wakes spend the
                               same budget twice and write over each other
 2.  read yesterday's state    the population, and which models are spent today
@@ -35,7 +38,7 @@ expected ending rather than a failure.
 ## The two agents
 
 | Agent | What it does |
-|---|---|
+| --- | --- |
 | `Optimizer` | The front man. `invocation: "event"`, so neuro-san fires it with no user and no request. Calls `RunWake`, then decides whether the result is worth mentioning. |
 | `RunWake` | A `CodedTool`. Runs the wake and returns a finished measurement as JSON. **Ignores its arguments**, so the model cannot direct it. |
 | `ReportFinding` | Drafts three sentences for an engineer who has not looked at this in a week. It cannot send them anywhere. |
@@ -46,9 +49,8 @@ expected ending rather than a failure.
 chosen by the surrogate and the mutation operators, in code, from measured
 fitness. The model's job is to notice that something improved and write it up.
 
-**Silence is the correct outcome.** Most wakes find nothing — the day buys three
-candidates, so progress is measured in weeks. The agent is instructed to say
-nothing at all when `improved` is false. A service that announces every wake
+**Silence is the correct outcome.** Most wakes find no improvement.
+The agent is instructed to say nothing when `improved` is false. A service that announces every wake
 trains its operator to ignore it, and then the one wake that matters is ignored
 too.
 
@@ -113,7 +115,7 @@ the alternative was invisible. Below the Predictor's eight-sample threshold ever
 prediction is the same constant, so the ranking is a no-op and the wake is
 spending real budget on an arbitrary slice. It says so in that case:
 
-```
+```text
 "selection": "3 taken in the order they were bred -- the Predictor is untrained
               (5 of 8 measurements), so this is a random search"
 ```
@@ -131,14 +133,14 @@ python -m neuro_san.service.main_loop.server_main_loop
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | `0` | did something, **or correctly did nothing** |
 | `1` | refused to start: a preflight check failed, such as no key for the configured model |
 
 A declined lease exits `0`. A scheduler overlapping a wake that is still
 evaluating is normal operation:
 
-```
+```text
 skipped: another wake holds the lease (wake-1787401390,
 taken 2026-08-22T12:23:10.884733+00:00); it expires in 57 min
 ```
@@ -149,7 +151,7 @@ The expiry time is in that message deliberately. Without it, an operator reading
 ## Settings
 
 | Variable | Default | What it does |
-|---|---|---|
+| --- | --- | --- |
 | `ESP_STATE` | `state` | population, per-day spend, exhausted models, lease |
 | `ESP_LEASE_SECONDS` | `3600` | how long a wake may hold the lease before it counts as dead |
 | `ESP_OPTIMIZER_CRON` | `0 * * * *` | overrides the manifest schedule |

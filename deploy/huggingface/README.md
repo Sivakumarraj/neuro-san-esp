@@ -9,26 +9,37 @@ pinned: false
 license: apache-2.0
 ---
 
-# Reviewing a measured agent network
+## Reviewing a measured agent network
 
 The image starts in replay mode. It presents the historical comparison and
 recorded answers without an API key. The live configuration described below is
 optional and should be restricted to authorized users.
 
-neuro-san can design a multi-agent network from one sentence. It designs **one** and never
-measures it — there is no fitness function anywhere in the framework.
+The replay compares the recorded C3 and Designer runs. C3 answered 187 of
+200 trials correctly. Designer answered 151 of its 188 recorded trials
+correctly, with 12 second attempts missing. C3 changed the topology, model
+assignment and calculator access together. On the fresh set, C3 scored 71/80
+against 60/80. That accuracy difference was inconclusive.
 
-This Space serves `2cc4` from [neuro-san-esp](https://github.com/Sivakumarraj/neuro-san-esp),
-which adds that missing half: the network that beat the shape neuro-san's designer builds on 100
-questions it was never chosen on.
+The [source project](https://github.com/Sivakumarraj/neuro-san-esp) includes
+the measurements and scripts. In replay mode, `GET /health` should report
+`replay`, and `POST /ask` and `POST /api/measure` should return 404.
+The 13 December checks ran locally. Verify the container separately.
+
+## Optional live service
+
+Bind a single worker to persistent private storage before accepting paid
+requests. Set `ESP_STATE` to the mounted directory and protect the daily
+counter file too. Interrupted measurements retain completed network reports
+and stop on restart. Report links are private. In normal live mode check
+`GET /ready` after startup. Reviewer-key mode does not offer measurement history.
 
 Ask it about **Meridian Logistics** — a company that does not exist. 24 depots, 40 contracts,
 124 documents, all invented for the benchmark. Its questions exercise document retrieval
 and multi-step reasoning. The accuracy of a configured network can depend on topology,
 prompts, model choice and tool access.
 
-Questions that appear in the graded task set are **graded live against ground truth** in front of
-you.
+In live mode the playground checks recognized benchmark questions against recorded answers.
 
 ## Deploying your own
 

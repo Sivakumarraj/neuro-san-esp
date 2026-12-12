@@ -18,10 +18,10 @@ python3.12 -m venv .venv
 ./.venv/bin/pip install -e ".[dev]"
 ```
 
-On Windows, run `wsl -d Ubuntu` from PowerShell, then run the Bash commands
-above in Ubuntu from a Linux-side checkout such as `~/neuro-san-esp`. Use a
-separate Linux virtual environment. The optimiser lease uses POSIX `fcntl`
-locking, which is unavailable in native Windows Python.
+Native Windows Python uses `msvcrt` for the optimizer lease. See the
+[PowerShell quick start](README.md#windows-powershell-without-make).
+For the Bash commands above and GNU Make targets, use Linux or WSL with
+a separate checkout and virtual environment. POSIX uses `fcntl`.
 
 For a new OpenRouter development environment, install `.[dev,openrouter]`
 in one pip command so the resolver sees both the SDK and ESP's runtime pins.

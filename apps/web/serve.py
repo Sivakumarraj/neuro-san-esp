@@ -690,48 +690,64 @@ def _charge_retry() -> bool:
 def recorded_comparison() -> str:
     """Render the public study from fixed, committed artifacts."""
     from html import escape
+    from string import Template
 
     folder = ROOT / "results" / "all-four"
-    study = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
-    judge = study["sets"]["judge"]
-    totals = []
-    details = []
-    for label, name in (("designer", "Designer baseline"), ("c3", "ESP-selected C3")):
+    sets = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["sets"]
+    judge = sets["judge"]
+    cards, trials = [], {}
+    labels = {"designer": "Designer baseline", "c3": "ESP-selected C3"}
+    for label, name in labels.items():
         row = judge["networks"][label]
         missing = judge["missing_runs"].get(label, 0)
-        totals.append(
-            f"<tr><th scope=row>{name}</th><td>{row['correct']}/{row['question_runs']}</td>"
-            f"<td>{missing} unrecorded</td><td>{row['tokens_per_question']:,.0f}</td>"
-            f"<td>${row['dollars_per_question']:.5f}</td></tr>"
+        cards.append(
+            f'<article><h2>{name}</h2><div class="big">{row["accuracy"]:.1%}</div>'
+            f'<small>{row["correct"]}/{row["question_runs"]} correct &middot; '
+            f'{missing} unrecorded</small>'
+            f'<div class="meter"><i style="width:{row["accuracy"]:.1%}"></i></div>'
+            f'<dl><dt>Agents</dt><dd>{row["agents"]}</dd>'
+            f'<dt>Tokens per trial</dt><dd>{row["tokens_per_question"]:,}</dd>'
+            f'<dt>Cost per trial</dt><dd>${row["dollars_per_question"]:.5f}</dd></dl></article>'
         )
         path = folder / "judge-2026-11" / f"{label}.jsonl"
-        answers = []
         for line in path.read_text(encoding="utf-8").splitlines():
             batch = json.loads(line)
             for result in batch["results"]:
-                trial = f"{result['task_id']} · repeat {batch['repeat']}"
-                answer = result["answer"] or result["error"] or "No recorded reply"
-                verdict = ("Unfinished" if result["infrastructure"] else
-                           "Correct" if result["correct"] else "Wrong")
-                answers.append(f"<tr><td>{escape(trial)}</td><td>{verdict}</td>"
-                               f"<td>{escape(answer)}</td></tr>")
-        details.append(f"<details><summary>{name} answers</summary><table>"
-                       "<tr><th>Task</th><th>Outcome</th><th>Recorded reply</th></tr>"
-                       f"{''.join(answers)}</table></details>")
-    return ("<!doctype html><html lang=en><meta charset=utf-8>"
-            '<meta name=viewport content="width=device-width,initial-scale=1">'
-            "<title>Neuro-SAN ESP recorded comparison</title>"
-            "<style>body{font:1rem/1.5 system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}"
-            "table{border-collapse:collapse;width:100%}td,th{padding:.45rem;text-align:left;"
-            "border-bottom:1px solid gray}summary{cursor:pointer;margin-top:1rem}</style>"
-            "<main><h1>Designer vs. ESP</h1><p>Recorded paid experiment. "
-            "Replay uses committed artifacts and makes no model calls.</p>"
-            "<p>100 judge questions, two planned repeats per network. Agent models, topology "
-            "and tool access varied together. The experiment measures those configurations.</p>"
-            "<table><caption>Judge suite results</caption><thead><tr><th>Network</th>"
-            "<th>Correct / recorded</th><th>Missing</th><th>Tokens / question</th>"
-            "<th>Cost / question</th></tr></thead><tbody>"
-            f"{''.join(totals)}</tbody></table>{''.join(details)}</main></html>")
+                key = (result["task_id"], batch["repeat"])
+                pair = trials.setdefault(key, {})
+                if label in pair:
+                    raise ValueError(f"Duplicate trial {label} {key}")
+                pair[label] = result
+
+    rows = []
+    shared = [pair for pair in trials.values() if len(pair) == len(labels)]
+    for (task, repeat), pair in sorted(trials.items()):
+        cells, outcomes = [], []
+        for label in labels:
+            if label not in pair:
+                cells.append('<td class="missing">Unrecorded</td>')
+                continue
+            result = pair[label]
+            answer = result["answer"] or result["error"] or "No recorded reply"
+            outcome = ("unfinished" if result["infrastructure"] else
+                       "correct" if result["correct"] else "wrong")
+            outcomes.append(outcome)
+            cells.append(f'<td class="{outcome}"><b>{outcome.title()}</b>{escape(answer)}</td>')
+        same = len(outcomes) == 2 and outcomes[0] == outcomes[1]
+        kind = "same" if same else "diff"
+        rows.append(f'<tr data-trial="{escape(task)}-{repeat}" class="{kind}">'
+                    f'<td>{escape(task)}<small>Run {repeat + 1}</small></td>{"".join(cells)}</tr>')
+
+    def scoreline(label):
+        network = sets["fresh"]["networks"][label]
+        return f'{network["correct"]}/{network["question_runs"]}'
+
+    template = Template(Path(__file__).with_name("replay.html").read_text(encoding="utf-8"))
+    return template.substitute(
+        cards="".join(cards), rows="".join(rows), matched=len(shared),
+        c3_right=sum(pair["c3"]["correct"] for pair in shared),
+        designer_right=sum(pair["designer"]["correct"] for pair in shared),
+        fresh_c3=scoreline("c3"), fresh_designer=scoreline("designer"))
 
 
 def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):

@@ -1089,3 +1089,15 @@ def test_corrupt_job_data_is_not_returned(tmp_path, monkeypatch):
         connection.execute("INSERT INTO jobs VALUES ('job', 'done', '[]')")
     client = TestClient(serve.build_app())
     assert client.get("/api/jobs/job").status_code == 503
+
+
+def test_replay_compares_the_same_trials_and_never_invents_missing_answers():
+    source = serve.recorded_comparison()
+    assert source.count('data-trial="') == 200
+    assert source.count('class="missing"') == 12
+    assert source.count('class="correct"') == 151 + 187
+    assert source.count('class="wrong"') == (188 - 151) + (200 - 187)
+    assert source.count('data-trial="J100-1"') == 1
+    assert 'id="differences"' in source
+    assert "71/80" in source and "60/80" in source
+    assert "<script" not in source and "https://" not in source

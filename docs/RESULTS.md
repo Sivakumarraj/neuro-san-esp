@@ -15,7 +15,7 @@ checked the services and exercised simulated recovery. The last live
 
 For C3, the published 37.1% token reduction and 47.1% cost reduction use
 chunk-level comparisons. Dividing total usage by each arm's own observed
-trial count gives 38.7% fewer tokens per trial. The denominators differ.
+trial count gives 38.7% fewer tokens and 48.3% lower reported cost per trial. The denominators differ.
 Matching on question and repeat leaves 188 common trials, with 176 correct
 for C3 and 151 for Designer. This descriptive check leaves the original
 analysis and its missing-run sensitivity check intact.
