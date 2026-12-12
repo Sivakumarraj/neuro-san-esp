@@ -14,11 +14,16 @@ the documented path.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+# asyncio on Windows requires SystemRoot even in an isolated subprocess.
+_PROCESS_ENV = {k: os.environ[k] for k in
+                ("PATH", "SystemRoot", "TEMP", "TMP", "PYTHONPYCACHEPREFIX", "PYTHONUTF8")
+                if k in os.environ}
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "offline_search.py"
 
@@ -26,7 +31,7 @@ SCRIPT = ROOT / "scripts" / "offline_search.py"
 def run(cache_dir: Path, *extra: str) -> subprocess.CompletedProcess:
     """The script as a person runs it, with the live cache pointed somewhere
     empty -- a subprocess because the failure was in `main`, not in a helper."""
-    environment = {"PATH": "/usr/bin:/bin", "ESP_CACHE": str(cache_dir),
+    environment = {**_PROCESS_ENV, "ESP_CACHE": str(cache_dir),
                    "PYTHONPATH": str(ROOT)}
     return subprocess.run([sys.executable, str(SCRIPT), "--pool", "50", *extra],
                           cwd=ROOT, env=environment, capture_output=True,

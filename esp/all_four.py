@@ -191,5 +191,5 @@ def analyse(select: Path = SELECT, sets: dict[str, Path] | None = None) -> dict:
         paths.append(NANO_MORNING)
     for path in paths:
         shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-        out["logs"][str(shown)] = sha256(path)
+        out["logs"][shown.as_posix()] = sha256(path)
     return out

@@ -1,10 +1,24 @@
 # Results
 
 Every measured result behind the [README](../README.md), with the detail the README leaves out.
-Every figure on this page is recomputed from the committed logs by a test
-(`tests/test_select_and_judge.py`, `tests/test_route.py`, `tests/test_docs.py`), so this page
-cannot drift from the runs it describes. [FINDINGS.md](FINDINGS.md) has the failure analysis,
+The historical regression checks compare published figures with committed logs
+(`tests/test_select_and_judge.py`, `tests/test_route.py`, `tests/test_docs.py`).
+[FINDINGS.md](FINDINGS.md) has the failure analysis,
 and [DESIGN.md](DESIGN.md) how each part works.
+
+## December verification
+
+The [13 December run](proofs/2026-12-13.md) ranked 200 candidates offline,
+checked the services and exercised simulated recovery. The last live
+[Meridian Review](../results/meridian-review/gemini-2026-11-30.json) remains
+30 November. No new provider scores were collected.
+
+For C3, the published 37.1% token reduction and 47.1% cost reduction use
+chunk-level comparisons. Dividing total usage by each arm's own observed
+trial count gives 38.7% fewer tokens per trial. The denominators differ.
+Matching on question and repeat leaves 188 common trials, with 176 correct
+for C3 and 151 for Designer. This descriptive check leaves the original
+analysis and its missing-run sensitivity check intact.
 
 ## Better on all four at once
 

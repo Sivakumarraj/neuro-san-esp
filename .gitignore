@@ -122,3 +122,12 @@ results/rehearsal/*
 # Your own paid runs (make same-model-run, the reproduce steps in docs/RESULTS.md).
 # The committed ones live under results/.
 runs/
+
+# Private web history, SQLite sidecars and per-deployment spend.
+state/jobs.sqlite3*
+state/web_spend.json*
+
+!results/verification/
+results/verification/*
+!results/verification/2026-12-13.json
+state/web_spend.tmp

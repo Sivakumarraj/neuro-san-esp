@@ -405,5 +405,5 @@ def analyse(logs: dict[str, dict[str, Path]] | None = None) -> dict:
     for paths in logs.values():
         for path in paths.values():
             shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-            out["logs"][str(shown)] = model_router.sha256(path)
+            out["logs"][shown.as_posix()] = model_router.sha256(path)
     return out

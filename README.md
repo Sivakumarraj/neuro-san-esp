@@ -28,6 +28,26 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Local verification on 13 December 2026
+
+The Windows run exercised search, replay and Studio without a provider key.
+[Verification notes](docs/proofs/2026-12-13.md) and
+[the result record](results/verification/2026-12-13.json) separate the latest
+checks from paid experiments. The newest recorded live comparison remains
+[30 November](#latest-live-readings-gemini-free-tier).
+
+| Check | Observed result |
+| --- | --- |
+| Offline search | 200 distinct candidates from 12 stored evaluations. Eight tied at +0.8962 predicted fitness. |
+| Predictor check | Accuracy beat its shuffled baseline. Token prediction failed and was excluded. |
+| Replay | Home, replay and health worked. Both paid POST routes returned 404. |
+| Studio | 12 measured networks, two held-out variants and the evaluator returned graphs. No optimizer was scheduled. |
+| Measurement recovery | Completed reports survive restart. Interrupted work stops and keeps completed network reports. |
+
+**Release scope.** Use one server process on a private machine with persistent
+storage. A new provider comparison, container verification and hosted load testing
+remain open. No new accuracy, cost saving or winning topology follows from this run.
+
 ## Architecture
 
 ```mermaid
@@ -522,9 +542,26 @@ make uncertainty # whether two runs agree, as a gate and as a flag, from the com
 make holdout     # select on half the questions, judge on the other half
 ```
 
-On Windows, run these commands in WSL with Python 3.12 and GNU Make. Clone
-under your Linux home directory and create the virtual environment there.
-Use the Windows browser to open the localhost URLs printed by the services.
+### Windows PowerShell without Make
+
+From the checkout root, use a Python 3.12 environment. The installation needs
+package access. Search and replay use local evidence and need no provider key.
+
+```powershell
+py -3.12 -m venv .venv
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install -e ".[dev]"
+$env:PYTHONPATH = $PWD.Path
+$env:ESP_NO_DOTENV = "1"
+& $python scripts/offline_search.py --cache tests/fixtures/cache --pool 200
+$env:ESP_WEB_HOST = "127.0.0.1"
+$env:ESP_WEB_REPLAY_ONLY = "1"
+& $python apps/web/serve.py
+```
+
+Open [the local replay](http://127.0.0.1:7860). Stop it with Ctrl+C.
+For [Studio](docs/SUBMISSION.md#neuro-san-studio), use the same PowerShell session.
+For Make targets, use a separate Linux or WSL environment.
 
 The container installs `requirements.lock` into a separate runtime environment.
 Use the developer install above for Studio. Its gTTS dependency requires a

@@ -54,8 +54,9 @@ def main() -> int:
         print(configuration_report(checks))
         return 0
 
-    state = ServiceState.load()
-    report = wake(state)
+    # Only wake may load mutable state, after taking the lease.
+    report = wake(None)
+    state = ServiceState.load()  # read-only reporting
 
     if not report.acquired:
         # Not an error. A scheduler firing every fifteen minutes will overlap a

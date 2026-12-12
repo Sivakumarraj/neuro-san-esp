@@ -140,6 +140,47 @@ cron frequency and `MAX_PER_WAKE` in `esp/service/optimizer.py` together —
 raising one alone does nothing — and set `ESP_RPM` to your account's
 per-minute limit.
 
+## Measurement history
+
+On the normal web command, `GET /health` reports process liveness and
+`GET /ready` reports whether job history initialized and has stayed available.
+The latter returns 503 after a detected history failure. It does not check
+provider availability, verify the spending ledger or make model calls.
+
+The normal web command uses one Uvicorn worker. Keep one process per state
+directory, including during upgrades. Mount persistent local storage. Stop
+the old process before starting its replacement. A second instance could
+mistake active jobs for interrupted ones and split daily limits.
+
+| Setting | Behavior |
+| --- | --- |
+| `ESP_STATE` | Location of `jobs.sqlite3`. The CLI defaults to the repository's state directory. |
+| `ESP_WEB_SPEND_FILE` | Overrides the daily counter file. If only this path is set, the database goes beside it. |
+| `ESP_WEB_TOKEN` | Shared bearer token for live actions and report lookup. Require it on private deployments. |
+| `ESP_WEB_HOST` | Set to `127.0.0.1` for local use. Defaults to all interfaces for container compatibility. |
+
+The CLI defaults to `web_spend.json` inside the state directory. An embedded
+`build_app()` with neither state setting keeps jobs in memory. Replay and
+reviewer-key mode never open the measurement database.
+
+1. POST `/api/measure` validates the request, reserves a job, then records
+   spend before starting work. A failed history or counter write blocks startup.
+2. GET `/api/jobs/{id}` returns a detached snapshot. Bookmark the page's
+   private report link. Opening it cannot submit a measurement.
+3. On restart, running jobs become errors. Completed networks, counts and
+   reported quota failures survive. In-flight answers may be lost. Counted
+   reservations stay charged against the local limit. Check actual usage
+   before explicitly starting a replacement.
+4. Keep the latest 50 terminal jobs by creation order. Save important reports
+   independently. A missing or expired ID returns 404. For a 503, stop new work,
+   check disk space and permissions, and restore a consistent backup if needed.
+
+These files can contain submitted text and model replies. Restrict their
+permissions. Stop the service before backing up or restoring the entire
+directory and any external counter file. Verify the recovered reports and
+counter against the provider ledger. History and counters use separate writes.
+This setup has no multi-host coordination, individual identities or tenant isolation.
+
 ## State, and what survives a restart
 
 `$ESP_STATE/state.json` holds everything a wake needs to continue: the

@@ -29,8 +29,9 @@ class RunWake(CodedTool):
         return await asyncio.to_thread(self.invoke, args, sly_data)
 
     def invoke(self, args: dict[str, Any], sly_data: dict[str, Any]) -> str:
-        state = ServiceState.load()
-        report = wake(state)
+        # Only wake may load mutable state, after taking the lease.
+        report = wake(None)
+        state = ServiceState.load()  # read-only reporting
 
         best = state.best()
         payload = {

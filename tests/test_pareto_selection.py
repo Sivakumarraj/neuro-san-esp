@@ -56,8 +56,8 @@ def test_the_front_of_the_measured_population_is_not_just_the_best_fitness():
         "test pins nothing -- re-check with a different measured set")
 
 
-def _evolution_over_measured() -> Evolution:
-    run = Evolution(seed=1, elite=3, out_dir="/tmp")
+def _evolution_over_measured(tmp_path) -> Evolution:
+    run = Evolution(seed=1, elite=3, out_dir=tmp_path)
     for m in MEASURED:
         digest = m.genome_hash
         run.pool[digest] = m.genome
@@ -66,8 +66,8 @@ def _evolution_over_measured() -> Evolution:
     return run
 
 
-def test_the_batch_loop_breeds_from_the_front():
-    run = _evolution_over_measured()
+def test_the_batch_loop_breeds_from_the_front(tmp_path):
+    run = _evolution_over_measured(tmp_path)
     parents = {g.genome_hash() for g in run._parents()}
 
     points = [(m.accuracy, float(m.tokens), float(m.agents)) for m in MEASURED]
@@ -76,9 +76,9 @@ def test_the_batch_loop_breeds_from_the_front():
     assert parents & set(front), "no front member was selected to breed"
 
 
-def test_the_elite_is_filled_when_the_front_is_smaller_than_it():
+def test_the_elite_is_filled_when_the_front_is_smaller_than_it(tmp_path):
     """A one-point front must not collapse the search onto a single parent."""
-    run = Evolution(seed=1, elite=3, out_dir="/tmp")
+    run = Evolution(seed=1, elite=3, out_dir=tmp_path)
     builds = list(SEEDS.values())
     # Deliberately nested outcomes: each is strictly worse than the first.
     for index, build in enumerate(builds):
@@ -93,10 +93,10 @@ def test_the_elite_is_filled_when_the_front_is_smaller_than_it():
 
 
 
-def test_a_front_larger_than_the_elite_keeps_its_best():
+def test_a_front_larger_than_the_elite_keeps_its_best(tmp_path):
     """The front was cut in insertion order, so the networks measured first, the
     seeds, stayed parents and the fittest could be left out of breeding."""
-    run = Evolution(seed=1, elite=2, out_dir="/tmp")
+    run = Evolution(seed=1, elite=2, out_dir=tmp_path)
     # Measured in this order; none dominates another on (accuracy, tokens,
     # agents), and the last one measured is the fittest.
     for name, accuracy, tokens, fitness in (("solo", 0.70, 100_000, 0.60),
@@ -116,11 +116,11 @@ def test_a_front_larger_than_the_elite_keeps_its_best():
 
 
 
-def test_phase_c_takes_generation_order_when_the_predictor_cannot_rank():
+def test_phase_c_takes_generation_order_when_the_predictor_cannot_rank(tmp_path):
     """An unranking surrogate's predictions still differ by agent count. Sorting
     them anyway bought the smallest networks every generation while the log
     said "random search"."""
-    run = Evolution(seed=1, elite=3, out_dir="/tmp")
+    run = Evolution(seed=1, elite=3, out_dir=tmp_path)
     assert not run.surrogate.ranks()
     candidates = [(SEEDS[name](), "seed") for name in ("designer_shaped", "flat_pair", "solo")]
     ordered = [genome.genome_hash() for (genome, _), _ in run._order(candidates)]

@@ -65,6 +65,15 @@ reporting on this repository (**Security → Report a vulnerability**), not in a
 public issue. Include what an attacker controls, what they reach, and the
 smallest reproduction you have. Reports are acknowledged within a week.
 
+## Private measurement data
+
+The live web service can store questions, expected answers, replies and errors
+in SQLite. Report links identify jobs and should stay private. Set a strong
+`ESP_WEB_TOKEN`, restrict access to the state directory and use HTTPS on any
+remote connection. Key masking is a precaution. Do not submit credentials or
+sensitive data. All authorized users share one security boundary. Use replay
+for public demos. See [storage and retention](SERVING.md#measurement-history).
+
 ## The public web page
 
 Every question is paid for, so `apps/web/serve.py` caps questions and measurement runs per

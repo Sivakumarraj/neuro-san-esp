@@ -42,6 +42,9 @@ def test_a_quota_error_is_raised_when_key_swaps_use_up_every_attempt(monkeypatch
     pytest.importorskip("langchain_google_genai")
     from langchain_google_genai import ChatGoogleGenerativeAI
 
+    for name in ("ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy",
+                 "HTTP_PROXY", "http_proxy"):
+        monkeypatch.delenv(name, raising=False)  # Mocked SDK never needs a proxy.
     keys = [f"AIzaSyTESTKEY{i:02d}xxxxxxxxxxxxxxxxxx" for i in range(8)]
     monkeypatch.setenv("GOOGLE_API_KEYS", ",".join(keys))
     ratelimit.reload_keyring()

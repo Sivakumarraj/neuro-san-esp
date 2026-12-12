@@ -63,7 +63,7 @@ def _matches(expected: str, produced: str) -> bool:
     scored an expected answer of "4" as correct against any text holding a
     stray 4 -- including the digits inside "INC-4429" -- which would have handed
     free marks to networks that never found the document. Names and identifiers
-    are distinctive enough that substring matching is safe for them.
+    need boundaries too, so D010 cannot answer a question about D01.
     """
     want, got = normalise(expected), normalise(produced)
     if re.fullmatch(r"\d+(?:\.\d+)?", want):
@@ -75,7 +75,9 @@ def _matches(expected: str, produced: str) -> bool:
         return re.search(pattern, got) is not None
     # An article is phrasing, not the answer: "bridge closure" names the same
     # cause as the key's "a bridge closure", and was scored wrong on a live run.
-    return want in got or re.sub(r"^(?:a|an|the) ", "", want) in got
+    bare = re.sub(r"^(?:a|an|the) ", "", want)
+    return any(term and re.search(rf"(?<![\w-]){re.escape(term)}(?![\w-])", got)
+               for term in (want, bare))
 
 
 def score(expected: str | Sequence[str], produced: str) -> bool:
@@ -140,6 +142,12 @@ def grade(task: Task, reply: str) -> bool:
         return False
     options = tuple(task.accepted or (task.answer,))
     left = _without_question(reply, task.question)
+    # Only explicit, adjacent denials. Keep "not stated" as a valid abstention.
+    for option in options:
+        term = re.sub(r"^(?:a|an|the) ", "", normalise(option))
+        if term and re.search(rf"\b(?:not|isn't|wasn't|never)\s+(?:the |a |an )?"
+                              rf"{re.escape(term)}(?![\w-])", left):
+            return False
     if not score(options, left):
         return False
     wanted = {normalise(o) for o in options if _NUMERIC.fullmatch(normalise(o))}

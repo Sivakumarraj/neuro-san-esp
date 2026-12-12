@@ -39,9 +39,9 @@ def _shown(path: Path) -> str:
     """Repo-relative where possible: an absolute path from somebody else's
     machine is noise in a transcript that goes into the dossier."""
     try:
-        return str(path.relative_to(ROOT))
+        return path.relative_to(ROOT).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 def _cached_measurements(cache_dir: Path) -> tuple[list, list[Outcome]]:
@@ -241,7 +241,7 @@ def main() -> int:
 
     # The ratio the method rests on. A real evaluation of one candidate takes
     # minutes of model time; the figure above is the alternative.
-    print(f"\nPhase C scored {len(candidates)} candidates in {elapsed:.1f}s. "
+    print(f"\nPhase C scored {len(candidates)} candidates in {elapsed:.3f}s. "
           "The same number evaluated for real, at roughly 8 minutes each, "
           f"would take about {len(candidates) * 8 / 60:.0f} hours.")
     if surrogate.ranks():

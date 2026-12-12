@@ -196,3 +196,31 @@ def test_the_committed_measurements_all_answered_something():
             continue
         assert not all(r.get("infrastructure") for r in results), (
             f"{raw['genome_hash']} never answered a single task")
+
+
+def test_live_cache_checks_task_corpus_and_protocol(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from esp.eval import corpus_tool, runner
+
+    monkeypatch.setattr(runner, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(runner, "NETWORK_DIR", tmp_path)
+    genome = SEEDS["solo"]()
+
+    def measure(path, tasks):
+        result = TaskResult(tasks[0].task_id, tasks[0].hops, True, 1, tasks[0].answer)
+        return runner.SuiteRun([result], 42, 0.1, 1)
+
+    monkeypatch.setattr(runner, "run_suite", measure)
+    tasks = TASKS[:1]
+    assert not evaluate(genome, tasks).from_cache
+    assert evaluate(genome, tasks).from_cache
+    edited = [replace(tasks[0], hops=9)]
+    assert not evaluate(genome, edited).from_cache
+    monkeypatch.setitem(corpus_tool._DOCS, "new", "extra document")
+    assert not evaluate(genome, edited).from_cache
+    cache = runner.cache_path_for(genome, edited)
+    raw = json.loads(cache.read_text(encoding="utf-8"))
+    raw.pop("input_digest")
+    cache.write_text(json.dumps(raw), encoding="utf-8")
+    assert not evaluate(genome, edited).from_cache

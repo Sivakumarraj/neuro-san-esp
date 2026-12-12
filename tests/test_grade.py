@@ -107,3 +107,15 @@ def test_every_committed_verdict_is_unchanged():
         assert grade(task, record["answer"]) is bool(record["correct"]), (task.task_id,
                                                                           record["answer"])
     assert seen == 272
+
+
+@pytest.mark.parametrize(("expected", "reply"), [
+    ("London", "Not London, actually Paris"),
+    ("D01", "D010"),
+    ("4500", "The answer is not 4,500."),
+    ("London", "It isn't London."),
+])
+def test_rejects_denied_answers_and_partial_identifiers(expected, reply):
+    task = Task("demo", "Give the answer", expected, 1)
+    assert not grade(task, reply)
+    assert grade(task, f"The answer is {expected}.")
