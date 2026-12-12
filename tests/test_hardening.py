@@ -34,6 +34,7 @@ DAILY_429 = ("429 RESOURCE_EXHAUSTED: Quota exceeded for metric "
 
 # ---------------------------------------------------------------- rate limiter
 
+@pytest.mark.usefixtures("offline_sdk")
 def test_a_quota_error_is_raised_when_key_swaps_use_up_every_attempt(monkeypatch):
     """Each daily-cap swap spends an attempt. With six keys the last attempt
     ended on a swap and the call returned None, which LangChain turned into
@@ -42,9 +43,6 @@ def test_a_quota_error_is_raised_when_key_swaps_use_up_every_attempt(monkeypatch
     pytest.importorskip("langchain_google_genai")
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    for name in ("ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy",
-                 "HTTP_PROXY", "http_proxy"):
-        monkeypatch.delenv(name, raising=False)  # Mocked SDK never needs a proxy.
     keys = [f"AIzaSyTESTKEY{i:02d}xxxxxxxxxxxxxxxxxx" for i in range(8)]
     monkeypatch.setenv("GOOGLE_API_KEYS", ",".join(keys))
     ratelimit.reload_keyring()

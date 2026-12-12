@@ -73,7 +73,8 @@
       "overlap_status": 409,
       "saved_reservation_count": 34,
       "provider_calls": 0
-    }
+    },
+    "standalone_matches_http": true
   },
   "simulation": {
     "manifest": {
@@ -268,5 +269,29 @@
       "source_note": "Models were pinned by ESP configuration. These rows predate the new capture of provider-reported model metadata.",
       "cost_note": "Neuro-SAN telemetry uses list prices. These figures are comparison estimates, not billed amounts."
     }
+  },
+  "validation": {
+    "collection": 1104,
+    "passed_across_groups_and_reruns": 1103,
+    "skipped_posix_only": 1,
+    "initial_failures_affected_by_mock_sdk_proxy": 2,
+    "unresolved_failures": 0,
+    "final_affected_module_passes": 200,
+    "web_tests": 93,
+    "coverage": {
+      "scope": "esp",
+      "statements": 6442,
+      "missed": 695,
+      "percent": 89.21,
+      "minimum_percent": 85
+    },
+    "ruff": "pass",
+    "markdown": "pass",
+    "hocon": [
+      "optimizer",
+      "evaluator"
+    ],
+    "remote_ci": "not run",
+    "container_build": "not run"
   }
 }

@@ -38,6 +38,7 @@ checks from paid experiments. The newest recorded live comparison remains
 
 | Check | Observed result |
 | --- | --- |
+| Windows verification | 1,103 passed across groups and reruns, one POSIX-only check skipped. ESP statement coverage reached 89.21%. |
 | Offline search | 200 distinct candidates from 12 stored evaluations. Eight tied at +0.8962 predicted fitness. |
 | Predictor check | Accuracy beat its shuffled baseline. Token prediction failed and was excluded. |
 | Replay | Home, replay and health worked. Both paid POST routes returned 404. |
