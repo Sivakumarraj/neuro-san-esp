@@ -3,6 +3,26 @@
 How neuro-san-esp searches for a better agent network, and what each part is. The
 [README](../README.md) has the summary; [FINDINGS.md](FINDINGS.md) has the measurements.
 
+## Evaluation and recovery boundaries
+
+Only an answer from the front agent or its framework message can reach the
+grader. Nested tool output stays in the trace. The framework reply takes
+precedence. The playground and benchmark use the same grader, which checks
+word boundaries and rejects direct denials. This is still a rule-based
+grader. It cannot interpret every contradiction in a long explanation.
+
+A live cache hit requires matching genome identity and a SHA-256 digest over
+the ordered task records, corpus, runtime settings and verdict protocol.
+Bump the protocol in `esp/eval/runner.py` when semantics change. Old entries
+without the digest miss during evaluation. Keep offline evidence separate
+from writable live caches. A cache miss can trigger new provider calls.
+
+Optimizer entry points acquire the lease before reading mutable population
+state. They reload a read-only snapshot for reporting afterwards. Windows
+locks a byte in the guard file. POSIX uses flock. This protects one local
+filesystem. See [web recovery](../SERVING.md#measurement-history) for the
+independent web job lifecycle.
+
 ## The loop
 
 Four phases, repeated. Phase C is the point: it is free, so the search can be wide.

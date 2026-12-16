@@ -154,22 +154,25 @@ def _ask(hocon_path: str, question: str) -> tuple[str, dict, float]:
 def read_reply(messages: list[dict]) -> tuple[str, dict]:
     """The network's answer and the front man's token accounting, out of every
     message it streamed. Messages from agents below the front man are read past."""
-    answer = ""
+    answer = fallback = ""
     accounting: dict = {}
     for message in messages:
         kind = str(message.get("type", ""))
         text = message.get("text") or ""
         # 101/AGENT_FRAMEWORK carries the final answer; 4/AI is the front man's
         # own reply and stands in when no framework message arrives.
-        if kind in ("4", "AI", "101", "AGENT_FRAMEWORK") and text:
-            answer = text
+        if len(message.get("origin") or []) <= 1 and text:
+            if kind in ("101", "AGENT_FRAMEWORK"):
+                answer = text
+            elif kind in ("4", "AI"):
+                fallback = text
         # Token accounting rides on a front-man AGENT message with a structure.
         if kind in ("100", "AGENT"):
             structure = message.get("structure")
             origin = message.get("origin") or []
             if structure and len(origin) <= 1:
                 accounting = structure
-    return answer, accounting
+    return answer or fallback, accounting
 
 
 def _sum_once(accounting: dict, keys: tuple[str, ...]) -> float:
@@ -523,6 +526,7 @@ def evaluation_from_cache(raw: dict) -> Evaluation:
     raw = usage.normalised(raw)
     raw.pop("accounting", None)
     raw.pop("settings", None)
+    raw.pop("input_digest", None)
     raw.pop("genome", None)
     raw.pop("from_cache", None)
     raw["results"] = classify([TaskResult(**r) for r in raw["results"]])
@@ -580,17 +584,33 @@ def cache_path_for(genome: Genome, tasks: list[Task] | None = None) -> Path:
     return base / f"{genome.genome_hash()}.json"
 
 
+def _input_digest(tasks: list[Task]) -> str:
+    """Invalidate live entries when data, rendering settings or verdict rules change."""
+    import hashlib
+
+    from esp.eval import corpus_tool
+
+    inputs = {"protocol": 2, "tasks": [asdict(t) for t in tasks],
+              "documents": corpus_tool._DOCS, "settings": run_settings()}
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+
+
 def evaluate(genome: Genome, tasks: list[Task] | None = None,
              use_cache: bool = True) -> Evaluation:
     tasks = tasks or TASKS
     digest = genome.genome_hash()
+    input_digest = _input_digest(tasks)
     cache_path = cache_path_for(genome, tasks)
     cache_path.parent.mkdir(parents=True, exist_ok=True)
 
     if use_cache and cache_path.exists():
         try:
-            evaluation = evaluation_from_cache(
-                json.loads(cache_path.read_text(encoding="utf-8")))
+            raw = json.loads(cache_path.read_text(encoding="utf-8"))
+            if (not isinstance(raw, dict) or raw.get("input_digest") != input_digest
+                    or raw.get("genome_hash") != digest):
+                raise ValueError("different evaluation inputs")
+            evaluation = evaluation_from_cache(raw)
+            refuse_unmeasured(evaluation.results, evaluation.tokens)
         except (ValueError, KeyError, TypeError) as exc:
             # A half-written or hand-damaged entry is a miss, not a crash. As a
             # crash it stopped every later run at the same genome, and the only
@@ -627,5 +647,6 @@ def evaluate(genome: Genome, tasks: list[Task] | None = None,
     payload["genome"] = genome.canonical()
     payload["accounting"] = usage.ACCOUNTING
     payload["settings"] = run_settings()
+    payload["input_digest"] = input_digest
     _write_atomically(cache_path, json.dumps(payload, indent=2))
     return evaluation

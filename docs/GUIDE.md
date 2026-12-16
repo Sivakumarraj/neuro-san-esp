@@ -128,8 +128,9 @@ Before `GO=1`, measure the designer's shape on 20 select questions with the new 
 `python -m esp.measure registries/r11_seed_designer_shaped.hocon --tasks meridian-select:20`,
 well under a dollar) to see what a
 question really costs on that provider, and set a spending limit on the key itself in the
-provider's console. A stop for quota or a restart resumes from the cache; nothing is paid
-for twice.
+provider's console. A matching, completed cache entry can be reused. Work interrupted
+before a checkpoint may already have incurred charges. Check the provider
+ledger before starting a replacement run.
 
 `ESP_SEARCH_RESULTS` sets how many documents `CorpusSearch` returns. Every committed
 measurement used the default, 3, except paid stages 7 and 8, which include the README's
@@ -165,7 +166,11 @@ progress, and marks the Pareto front. It also gives a question-by-question grid 
 download. Measuring is paid for, so a deployment caps the runs per UTC day
 (`ESP_WEB_MAX_MEASURE`) and runs one measurement at a time. Questions are capped per day
 (`ESP_WEB_MAX_QUESTIONS`) and per visitor per hour (`ESP_WEB_PER_CLIENT_HOURLY`), and the
-counts survive a restart when `ESP_WEB_SPEND_FILE` is set, as the Docker images do. Set
+normal web command saves counts under `ESP_STATE` by default.
+Keep the displayed private report link. Opening it only reads progress and
+results. If a restart interrupts a run, download the partial report and
+check charges before starting another measurement.
+See [retention and recovery](../SERVING.md#measurement-history). Set
 `ESP_WEB_TOKEN` to make a deployment private: every question and measurement then needs that
 bearer token, and the page asks for it once. Each response carries an `X-Request-ID` that
 also appears on the server's log line for it. A network is never uploaded: it names Python

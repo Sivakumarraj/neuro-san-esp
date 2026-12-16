@@ -143,14 +143,18 @@ def load(cache_dir: Path | None = None) -> list[Measurement]:
         seeds[genome.genome_hash()] = (f"seed:{name}", genome)
     origins = _origins()
 
+    cohort = None
+    seen = {}
     found: list[Measurement] = []
     for path in sorted(directory.glob("*.json")):
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             digest = raw["genome_hash"]
-        except (json.JSONDecodeError, KeyError, OSError):
+        except (ValueError, KeyError, TypeError, OSError):
             continue
 
+        if not isinstance(digest, str):
+            continue
         stored = raw.get("genome")
         if stored:
             try:
@@ -168,7 +172,19 @@ def load(cache_dir: Path | None = None) -> list[Measurement]:
             accuracy = float(raw["accuracy"])
             tokens = usage.tokens_in(raw)
             agents = int(raw["agents"])
-        except (KeyError, TypeError, ValueError):
+            depth = int(raw.get("depth", genome.depth()))
+            rows = raw["results"]
+            tasks = tuple(row["task_id"] for row in rows)
+            grades = [row["correct"] for row in rows]
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+
+        # Check the evidence before this record can establish a cache cohort.
+        if not tasks or any(not isinstance(t, str) or not t.strip() for t in tasks):
+            continue
+        if len(set(tasks)) != len(tasks) or not all(isinstance(g, bool) for g in grades):
+            continue
+        if round(sum(grades) / len(grades), 4) != round(accuracy, 4):
             continue
 
         # Nothing was measured here, whatever the file says. Seventeen tasks
@@ -179,14 +195,26 @@ def load(cache_dir: Path | None = None) -> list[Measurement]:
         # and be served as a champion. Skipping on the way in means an old
         # poisoned cache stops mattering without anybody having to know it is
         # there.
-        if tokens == 0:
+        if tokens <= 0 or not 0 <= accuracy <= 1 or agents <= 0:
             continue
+
+        # The old snapshots predate input digests. Allow them together but
+        # never pool them with a different experiment or count copies twice.
+        protocol = (raw.get("input_digest"), raw.get("settings"), tasks)
+        if cohort is not None and protocol != cohort:
+            raise ValueError("incompatible evaluations: split caches by tasks, corpus and settings")
+        cohort = protocol
+        if digest in seen:
+            if seen[digest] != raw:
+                raise ValueError("conflicting evaluations for one genome: choose one run per cache")
+            continue
+        seen[digest] = raw
 
         found.append(Measurement(
             genome_hash=digest, genome=genome,
             fitness=round(_fitness(accuracy, tokens, agents), 4),
             accuracy=accuracy, tokens=tokens, agents=agents,
-            depth=int(raw.get("depth", genome.depth())),
+            depth=depth,
             origin=_normalise_origin(
                 origins.get(digest)
                 or (seeds[digest][0] if digest in seeds else ""))))

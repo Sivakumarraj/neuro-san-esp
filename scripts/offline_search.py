@@ -13,6 +13,7 @@ evaluation can, and that is Phase D. This ranks; it does not measure.
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import sys
 import time
@@ -39,9 +40,9 @@ def _shown(path: Path) -> str:
     """Repo-relative where possible: an absolute path from somebody else's
     machine is noise in a transcript that goes into the dossier."""
     try:
-        return str(path.relative_to(ROOT))
+        return path.relative_to(ROOT).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 def _cached_measurements(cache_dir: Path) -> tuple[list, list[Outcome]]:
@@ -73,10 +74,15 @@ def main() -> int:
     parser.add_argument("--cache", default=None,
                         help="directory of cached evaluations "
                              "(default: the live .esp-cache)")
+    parser.add_argument("--summary", action="store_true", help="append one machine-readable row")
     args = parser.parse_args()
 
     cache_dir = Path(args.cache) if args.cache else DEFAULT_CACHE_DIR
-    genomes, outcomes = _cached_measurements(cache_dir)
+    try:
+        genomes, outcomes = _cached_measurements(cache_dir)
+    except ValueError as error:
+        print(f"Cannot train on this cache: {error}", file=sys.stderr)
+        return 1
 
     # `make offline` is the one command the README hands a new reader to see the
     # core claim without a key, and on a fresh clone it exited 1: the live cache
@@ -239,17 +245,24 @@ def main() -> int:
               f"agents={len(genome.reachable())} depth={genome.depth()}  "
               f"via {operator}")
 
-    # The ratio the method rests on. A real evaluation of one candidate takes
-    # minutes of model time; the figure above is the alternative.
-    print(f"\nPhase C scored {len(candidates)} candidates in {elapsed:.1f}s. "
-          "The same number evaluated for real, at roughly 8 minutes each, "
-          f"would take about {len(candidates) * 8 / 60:.0f} hours.")
+    print(f"\nPhase C scored {len(candidates)} candidates in {elapsed:.3f}s "
+          "with 0 model calls. Live evaluation time and cost were not measured.")
     if surrogate.ranks():
         print("Phase C ranks. It does not measure -- only Phase D does.")
     else:
-        print("Phase C generated and scored them for nothing, which is the cost "
-              "claim. It did not rank them, and it never measures -- only "
-              "Phase D does.")
+        print("No ranking available. Phase D is required to measure fitness.")
+    if args.summary:
+        print(json.dumps({
+            "seed": args.seed, "samples": len(genomes), "candidates": len(ranked),
+            "ranked": bool(surrogate.ranks()), "excluded": sorted(gated),
+            "tied": tied if surrogate.ranks() and ranked else None,
+            "model_calls": 0, "null_trials": args.null_trials,
+            "examples": [
+                {"genome": g.genome_hash(), "mutation": op, "agents": len(g.reachable()),
+                 "prediction": round(float(value), 4) if surrogate.ranks() else None}
+                for (g, op), value in ranked[:args.top]
+            ],
+        }))
     return 0
 
 

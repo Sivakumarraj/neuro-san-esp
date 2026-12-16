@@ -1,0 +1,1044 @@
+{
+  "revision": "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab",
+  "sha256": {
+    "model.safetensors": "495fa51e204676f1a857a9fc13c4c89f3f5ba9f480b898cebca02add25e6d749",
+    "tokenizer.json": "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+  },
+  "protocol": "Meridian fitness tasks, paired",
+  "calls": 51,
+  "correct": {
+    "1": 2,
+    "3": 1,
+    "linked": 11
+  },
+  "results": [
+    {
+      "task_id": "T01",
+      "question": "Who is the depot manager of Meridian Logistics depot D08?",
+      "hops": 1,
+      "width": 1,
+      "answer": "J. Vasquez Loading bays",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 1.735,
+      "model_calls": 1,
+      "tokens": 59,
+      "documents": [
+        "depot-D08.txt"
+      ],
+      "retrieval": 1,
+      "expected": "J. Vasquez",
+      "correct": true
+    },
+    {
+      "task_id": "T01",
+      "question": "Who is the depot manager of Meridian Logistics depot D08?",
+      "hops": 1,
+      "width": 3,
+      "answer": "J. Vasquez Loading bays",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 1.031,
+      "model_calls": 1,
+      "tokens": 141,
+      "documents": [
+        "depot-D08.txt",
+        "contract-C-2110.txt",
+        "contract-C-2117.txt"
+      ],
+      "retrieval": 3,
+      "expected": "J. Vasquez",
+      "correct": true
+    },
+    {
+      "task_id": "T01",
+      "question": "Who is the depot manager of Meridian Logistics depot D08?",
+      "hops": 1,
+      "width": "linked",
+      "answer": "J. Vasquez",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 31,
+      "documents": [
+        "depot-D08.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "J. Vasquez",
+      "correct": true
+    },
+    {
+      "task_id": "T02",
+      "question": "Which city is the depot that services contract C-2100 located in?",
+      "hops": 2,
+      "width": 1,
+      "answer": "Verity",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.329,
+      "model_calls": 1,
+      "tokens": 62,
+      "documents": [
+        "contract-C-2100.txt"
+      ],
+      "retrieval": 1,
+      "expected": "Pickering",
+      "correct": false
+    },
+    {
+      "task_id": "T02",
+      "question": "Which city is the depot that services contract C-2100 located in?",
+      "hops": 2,
+      "width": 3,
+      "answer": "Verity Health",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.641,
+      "model_calls": 1,
+      "tokens": 111,
+      "documents": [
+        "contract-C-2100.txt",
+        "incident-INC-4400.txt",
+        "incident-INC-4440.txt"
+      ],
+      "retrieval": 3,
+      "expected": "Pickering",
+      "correct": false
+    },
+    {
+      "task_id": "T02",
+      "question": "Which city is the depot that services contract C-2100 located in?",
+      "hops": 2,
+      "width": "linked",
+      "answer": "Pickering",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 28,
+      "documents": [
+        "contract-C-2100.txt",
+        "depot-D19.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "Pickering",
+      "correct": true
+    },
+    {
+      "task_id": "T03",
+      "question": "Which city is the depot that services contract C-2117 located in?",
+      "hops": 2,
+      "width": 1,
+      "answer": "Redgate",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.312,
+      "model_calls": 1,
+      "tokens": 62,
+      "documents": [
+        "contract-C-2117.txt"
+      ],
+      "retrieval": 1,
+      "expected": "Eastgate",
+      "correct": false
+    },
+    {
+      "task_id": "T03",
+      "question": "Which city is the depot that services contract C-2117 located in?",
+      "hops": 2,
+      "width": 3,
+      "answer": "Redgate",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.312,
+      "model_calls": 1,
+      "tokens": 115,
+      "documents": [
+        "contract-C-2117.txt",
+        "incident-INC-4417.txt",
+        "incident-INC-4457.txt"
+      ],
+      "retrieval": 3,
+      "expected": "Eastgate",
+      "correct": false
+    },
+    {
+      "task_id": "T03",
+      "question": "Which city is the depot that services contract C-2117 located in?",
+      "hops": 2,
+      "width": "linked",
+      "answer": "Eastgate",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.219,
+      "model_calls": 1,
+      "tokens": 26,
+      "documents": [
+        "contract-C-2117.txt",
+        "depot-D08.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "Eastgate",
+      "correct": true
+    },
+    {
+      "task_id": "T04",
+      "question": "Which city is the depot that services contract C-2131 located in?",
+      "hops": 2,
+      "width": 1,
+      "answer": "Mornington",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 60,
+      "documents": [
+        "contract-C-2131.txt"
+      ],
+      "retrieval": 1,
+      "expected": "Brindle",
+      "correct": false
+    },
+    {
+      "task_id": "T04",
+      "question": "Which city is the depot that services contract C-2131 located in?",
+      "hops": 2,
+      "width": 3,
+      "answer": "New York City",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 125,
+      "documents": [
+        "contract-C-2131.txt",
+        "incident-INC-4431.txt",
+        "contract-C-2100.txt"
+      ],
+      "retrieval": 3,
+      "expected": "Brindle",
+      "correct": false
+    },
+    {
+      "task_id": "T04",
+      "question": "Which city is the depot that services contract C-2131 located in?",
+      "hops": 2,
+      "width": "linked",
+      "answer": "Brindle",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.313,
+      "model_calls": 1,
+      "tokens": 28,
+      "documents": [
+        "contract-C-2131.txt",
+        "depot-D05.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "Brindle",
+      "correct": true
+    },
+    {
+      "task_id": "T05",
+      "question": "Who manages the depot that services the contract with client Dunmore Packaging?",
+      "hops": 2,
+      "width": 1,
+      "answer": "depot",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.219,
+      "model_calls": 1,
+      "tokens": 60,
+      "documents": [
+        "contract-C-2123.txt"
+      ],
+      "retrieval": 1,
+      "expected": "R. Halvorsen",
+      "correct": false
+    },
+    {
+      "task_id": "T05",
+      "question": "Who manages the depot that services the contract with client Dunmore Packaging?",
+      "hops": 2,
+      "width": 3,
+      "answer": "Northwind Mills",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.516,
+      "model_calls": 1,
+      "tokens": 141,
+      "documents": [
+        "contract-C-2123.txt",
+        "contract-C-2100.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "R. Halvorsen",
+      "correct": false
+    },
+    {
+      "task_id": "T05",
+      "question": "Who manages the depot that services the contract with client Dunmore Packaging?",
+      "hops": 2,
+      "width": "linked",
+      "answer": "R. Halvorsen",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.406,
+      "model_calls": 1,
+      "tokens": 36,
+      "documents": [
+        "contract-C-2123.txt",
+        "depot-D02.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "R. Halvorsen",
+      "correct": true
+    },
+    {
+      "task_id": "T06",
+      "question": "Across all forty Meridian Logistics contracts, which contract reference has the highest late-delivery penalty per hour?",
+      "hops": 3,
+      "width": 1,
+      "answer": "C-2100",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 71,
+      "documents": [
+        "contract-C-2100.txt"
+      ],
+      "retrieval": 1,
+      "expected": "C-2139",
+      "correct": false
+    },
+    {
+      "task_id": "T06",
+      "question": "Across all forty Meridian Logistics contracts, which contract reference has the highest late-delivery penalty per hour?",
+      "hops": 3,
+      "width": 3,
+      "answer": "Contract C-2100",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.625,
+      "model_calls": 1,
+      "tokens": 146,
+      "documents": [
+        "contract-C-2100.txt",
+        "contract-C-2101.txt",
+        "contract-C-2102.txt"
+      ],
+      "retrieval": 3,
+      "expected": "C-2139",
+      "correct": false
+    },
+    {
+      "task_id": "T06",
+      "question": "Across all forty Meridian Logistics contracts, which contract reference has the highest late-delivery penalty per hour?",
+      "hops": 3,
+      "width": "linked",
+      "answer": "D19",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 102,
+      "documents": [
+        "contract-C-2100.txt",
+        "depot-D19.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "C-2139",
+      "correct": false
+    },
+    {
+      "task_id": "T07",
+      "question": "Which client holds the Meridian Logistics contract with the highest annual value?",
+      "hops": 3,
+      "width": 1,
+      "answer": "Verity Health Service",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.407,
+      "model_calls": 1,
+      "tokens": 63,
+      "documents": [
+        "contract-C-2100.txt"
+      ],
+      "retrieval": 1,
+      "expected": "Copperfield Print",
+      "correct": false
+    },
+    {
+      "task_id": "T07",
+      "question": "Which client holds the Meridian Logistics contract with the highest annual value?",
+      "hops": 3,
+      "width": 3,
+      "answer": "Calder Motors",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.516,
+      "model_calls": 1,
+      "tokens": 137,
+      "documents": [
+        "contract-C-2100.txt",
+        "contract-C-2101.txt",
+        "contract-C-2102.txt"
+      ],
+      "retrieval": 3,
+      "expected": "Copperfield Print",
+      "correct": false
+    },
+    {
+      "task_id": "T07",
+      "question": "Which client holds the Meridian Logistics contract with the highest annual value?",
+      "hops": 3,
+      "width": "linked",
+      "answer": "Merger",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 93,
+      "documents": [
+        "contract-C-2100.txt",
+        "depot-D19.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "Copperfield Print",
+      "correct": false
+    },
+    {
+      "task_id": "T08",
+      "question": "Which contract reference appears in the most incident reports?",
+      "hops": 3,
+      "width": 1,
+      "answer": "C-2100",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.313,
+      "model_calls": 1,
+      "tokens": 43,
+      "documents": [
+        "incident-INC-4400.txt"
+      ],
+      "retrieval": 1,
+      "expected": "C-2100",
+      "correct": true
+    },
+    {
+      "task_id": "T08",
+      "question": "Which contract reference appears in the most incident reports?",
+      "hops": 3,
+      "width": 3,
+      "answer": "Incident INC-4402",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.515,
+      "model_calls": 1,
+      "tokens": 100,
+      "documents": [
+        "incident-INC-4400.txt",
+        "incident-INC-4401.txt",
+        "incident-INC-4402.txt"
+      ],
+      "retrieval": 3,
+      "expected": "C-2100",
+      "correct": false
+    },
+    {
+      "task_id": "T08",
+      "question": "Which contract reference appears in the most incident reports?",
+      "hops": 3,
+      "width": "linked",
+      "answer": "D19",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 114,
+      "documents": [
+        "incident-INC-4400.txt",
+        "contract-C-2100.txt",
+        "depot-D19.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "C-2100",
+      "correct": false
+    },
+    {
+      "task_id": "T09",
+      "question": "Incident INC-4402 affected a contract. Which city is the depot for that contract located in?",
+      "hops": 3,
+      "width": 1,
+      "answer": "san diego",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.406,
+      "model_calls": 1,
+      "tokens": 63,
+      "documents": [
+        "incident-INC-4402.txt"
+      ],
+      "retrieval": 1,
+      "expected": "Ulverston",
+      "correct": false
+    },
+    {
+      "task_id": "T09",
+      "question": "Incident INC-4402 affected a contract. Which city is the depot for that contract located in?",
+      "hops": 3,
+      "width": 3,
+      "answer": "Incident INC-4402",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.625,
+      "model_calls": 1,
+      "tokens": 112,
+      "documents": [
+        "incident-INC-4402.txt",
+        "incident-INC-4400.txt",
+        "incident-INC-4401.txt"
+      ],
+      "retrieval": 3,
+      "expected": "Ulverston",
+      "correct": false
+    },
+    {
+      "task_id": "T09",
+      "question": "Incident INC-4402 affected a contract. Which city is the depot for that contract located in?",
+      "hops": 3,
+      "width": "linked",
+      "answer": "Ulverston",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.328,
+      "model_calls": 1,
+      "tokens": 36,
+      "documents": [
+        "incident-INC-4402.txt",
+        "contract-C-2102.txt",
+        "depot-D24.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "Ulverston",
+      "correct": true
+    },
+    {
+      "task_id": "T10",
+      "question": "Incident INC-4441 affected a contract. Which city is the depot for that contract located in?",
+      "hops": 3,
+      "width": 1,
+      "answer": "san diego",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.547,
+      "model_calls": 1,
+      "tokens": 58,
+      "documents": [
+        "incident-INC-4441.txt"
+      ],
+      "retrieval": 1,
+      "expected": "Knaresborough",
+      "correct": false
+    },
+    {
+      "task_id": "T10",
+      "question": "Incident INC-4441 affected a contract. Which city is the depot for that contract located in?",
+      "hops": 3,
+      "width": 3,
+      "answer": "Incident INC-4441",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.828,
+      "model_calls": 1,
+      "tokens": 107,
+      "documents": [
+        "incident-INC-4441.txt",
+        "incident-INC-4400.txt",
+        "incident-INC-4401.txt"
+      ],
+      "retrieval": 3,
+      "expected": "Knaresborough",
+      "correct": false
+    },
+    {
+      "task_id": "T10",
+      "question": "Incident INC-4441 affected a contract. Which city is the depot for that contract located in?",
+      "hops": 3,
+      "width": "linked",
+      "answer": "Knaresborough",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.312,
+      "model_calls": 1,
+      "tokens": 40,
+      "documents": [
+        "incident-INC-4441.txt",
+        "contract-C-2101.txt",
+        "depot-D14.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "Knaresborough",
+      "correct": true
+    },
+    {
+      "task_id": "T11",
+      "question": "Incident INC-4413 affected a contract serviced by a depot. Who is that depot's manager?",
+      "hops": 4,
+      "width": 1,
+      "answer": "a depot",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.313,
+      "model_calls": 1,
+      "tokens": 61,
+      "documents": [
+        "incident-INC-4413.txt"
+      ],
+      "retrieval": 1,
+      "expected": "R. Delacroix",
+      "correct": false
+    },
+    {
+      "task_id": "T11",
+      "question": "Incident INC-4413 affected a contract serviced by a depot. Who is that depot's manager?",
+      "hops": 4,
+      "width": 3,
+      "answer": "Northwind Mills",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 140,
+      "documents": [
+        "incident-INC-4413.txt",
+        "contract-C-2100.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "R. Delacroix",
+      "correct": false
+    },
+    {
+      "task_id": "T11",
+      "question": "Incident INC-4413 affected a contract serviced by a depot. Who is that depot's manager?",
+      "hops": 4,
+      "width": "linked",
+      "answer": "R. Delacroix",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.406,
+      "model_calls": 1,
+      "tokens": 46,
+      "documents": [
+        "incident-INC-4413.txt",
+        "contract-C-2113.txt",
+        "depot-D04.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "R. Delacroix",
+      "correct": true
+    },
+    {
+      "task_id": "T12",
+      "question": "Incident INC-4455 affected a contract serviced by a depot. Who is that depot's manager?",
+      "hops": 4,
+      "width": 1,
+      "answer": "C-2115",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.313,
+      "model_calls": 1,
+      "tokens": 59,
+      "documents": [
+        "incident-INC-4455.txt"
+      ],
+      "retrieval": 1,
+      "expected": "R. Nakamura",
+      "correct": false
+    },
+    {
+      "task_id": "T12",
+      "question": "Incident INC-4455 affected a contract serviced by a depot. Who is that depot's manager?",
+      "hops": 4,
+      "width": 3,
+      "answer": "Northwind Mills",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 138,
+      "documents": [
+        "incident-INC-4455.txt",
+        "contract-C-2100.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "R. Nakamura",
+      "correct": false
+    },
+    {
+      "task_id": "T12",
+      "question": "Incident INC-4455 affected a contract serviced by a depot. Who is that depot's manager?",
+      "hops": 4,
+      "width": "linked",
+      "answer": "R. Nakamura",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 46,
+      "documents": [
+        "incident-INC-4455.txt",
+        "contract-C-2115.txt",
+        "depot-D06.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "R. Nakamura",
+      "correct": true
+    },
+    {
+      "task_id": "T13",
+      "question": "How many loading bays does the depot have that serviced the contract affected by incident INC-4429? Answer with the number only.",
+      "hops": 4,
+      "width": 1,
+      "answer": "3",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.218,
+      "model_calls": 1,
+      "tokens": 63,
+      "documents": [
+        "incident-INC-4429.txt"
+      ],
+      "retrieval": 1,
+      "expected": "4",
+      "correct": false
+    },
+    {
+      "task_id": "T13",
+      "question": "How many loading bays does the depot have that serviced the contract affected by incident INC-4429? Answer with the number only.",
+      "hops": 4,
+      "width": 3,
+      "answer": "2635000",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.313,
+      "model_calls": 1,
+      "tokens": 143,
+      "documents": [
+        "incident-INC-4429.txt",
+        "contract-C-2100.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "4",
+      "correct": false
+    },
+    {
+      "task_id": "T13",
+      "question": "How many loading bays does the depot have that serviced the contract affected by incident INC-4429? Answer with the number only.",
+      "hops": 4,
+      "width": "linked",
+      "answer": "4",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.219,
+      "model_calls": 1,
+      "tokens": 43,
+      "documents": [
+        "incident-INC-4429.txt",
+        "contract-C-2129.txt",
+        "depot-D06.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "4",
+      "correct": true
+    },
+    {
+      "task_id": "T14",
+      "question": "Incident INC-4401 ran late. Using the late-delivery penalty rate of its contract, what is the total penalty owed? Answer with the number only.",
+      "hops": 2,
+      "width": 1,
+      "answer": "0",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.203,
+      "model_calls": 1,
+      "tokens": 67,
+      "documents": [
+        "incident-INC-4401.txt"
+      ],
+      "retrieval": 1,
+      "expected": "4500",
+      "correct": false
+    },
+    {
+      "task_id": "T14",
+      "question": "Incident INC-4401 ran late. Using the late-delivery penalty rate of its contract, what is the total penalty owed? Answer with the number only.",
+      "hops": 2,
+      "width": 3,
+      "answer": "375 per hour",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 147,
+      "documents": [
+        "incident-INC-4401.txt",
+        "contract-C-2100.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "4500",
+      "correct": false
+    },
+    {
+      "task_id": "T14",
+      "question": "Incident INC-4401 ran late. Using the late-delivery penalty rate of its contract, what is the total penalty owed? Answer with the number only.",
+      "hops": 2,
+      "width": "linked",
+      "answer": "375 per hour",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.516,
+      "model_calls": 1,
+      "tokens": 140,
+      "documents": [
+        "incident-INC-4401.txt",
+        "contract-C-2101.txt",
+        "depot-D14.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "4500",
+      "correct": false
+    },
+    {
+      "task_id": "T15",
+      "question": "Incident INC-4434 ran late. Using the late-delivery penalty rate of its contract, what is the total penalty owed? Answer with the number only.",
+      "hops": 2,
+      "width": 1,
+      "answer": "0",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.219,
+      "model_calls": 1,
+      "tokens": 69,
+      "documents": [
+        "incident-INC-4434.txt"
+      ],
+      "retrieval": 1,
+      "expected": "76500",
+      "correct": false
+    },
+    {
+      "task_id": "T15",
+      "question": "Incident INC-4434 ran late. Using the late-delivery penalty rate of its contract, what is the total penalty owed? Answer with the number only.",
+      "hops": 2,
+      "width": 3,
+      "answer": "375 per hour",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.422,
+      "model_calls": 1,
+      "tokens": 149,
+      "documents": [
+        "incident-INC-4434.txt",
+        "contract-C-2100.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "76500",
+      "correct": false
+    },
+    {
+      "task_id": "T15",
+      "question": "Incident INC-4434 ran late. Using the late-delivery penalty rate of its contract, what is the total penalty owed? Answer with the number only.",
+      "hops": 2,
+      "width": "linked",
+      "answer": "3107000 Meridian Logistics depot D14",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.609,
+      "model_calls": 1,
+      "tokens": 149,
+      "documents": [
+        "incident-INC-4434.txt",
+        "contract-C-2134.txt",
+        "depot-D14.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "76500",
+      "correct": false
+    },
+    {
+      "task_id": "T16",
+      "question": "Adding up every incident recorded against contract C-2101, how many hours late is it in total? Answer with the number only.",
+      "hops": 3,
+      "width": 1,
+      "answer": "0",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.219,
+      "model_calls": 1,
+      "tokens": 59,
+      "documents": [
+        "incident-INC-4401.txt"
+      ],
+      "retrieval": 1,
+      "expected": "31",
+      "correct": false
+    },
+    {
+      "task_id": "T16",
+      "question": "Adding up every incident recorded against contract C-2101, how many hours late is it in total? Answer with the number only.",
+      "hops": 3,
+      "width": 3,
+      "answer": "3",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.204,
+      "model_calls": 1,
+      "tokens": 121,
+      "documents": [
+        "incident-INC-4401.txt",
+        "incident-INC-4441.txt",
+        "contract-C-2101.txt"
+      ],
+      "retrieval": 3,
+      "expected": "31",
+      "correct": false
+    },
+    {
+      "task_id": "T16",
+      "question": "Adding up every incident recorded against contract C-2101, how many hours late is it in total? Answer with the number only.",
+      "hops": 3,
+      "width": "linked",
+      "answer": "4",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.219,
+      "model_calls": 1,
+      "tokens": 105,
+      "documents": [
+        "contract-C-2101.txt",
+        "depot-D14.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "31",
+      "correct": false
+    },
+    {
+      "task_id": "T17",
+      "question": "What goods were being carried under the contract affected by incident INC-4447?",
+      "hops": 2,
+      "width": 1,
+      "answer": "C-2107",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.563,
+      "model_calls": 1,
+      "tokens": 50,
+      "documents": [
+        "incident-INC-4447.txt"
+      ],
+      "retrieval": 1,
+      "expected": "brewing supplies",
+      "correct": false
+    },
+    {
+      "task_id": "T17",
+      "question": "What goods were being carried under the contract affected by incident INC-4447?",
+      "hops": 2,
+      "width": 3,
+      "answer": "Incident INC-4447",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.719,
+      "model_calls": 1,
+      "tokens": 101,
+      "documents": [
+        "incident-INC-4447.txt",
+        "incident-INC-4400.txt",
+        "incident-INC-4401.txt"
+      ],
+      "retrieval": 3,
+      "expected": "brewing supplies",
+      "correct": false
+    },
+    {
+      "task_id": "T17",
+      "question": "What goods were being carried under the contract affected by incident INC-4447?",
+      "hops": 2,
+      "width": "linked",
+      "answer": "brewing supplies",
+      "network": "MeridianReader",
+      "provider": "local",
+      "model": "google/flan-t5-small",
+      "seconds": 0.203,
+      "model_calls": 1,
+      "tokens": 31,
+      "documents": [
+        "incident-INC-4447.txt",
+        "contract-C-2107.txt",
+        "depot-D11.txt"
+      ],
+      "retrieval": "linked",
+      "expected": "brewing supplies",
+      "correct": true
+    }
+  ]
+}

@@ -1,10 +1,57 @@
 # Results
 
 Every measured result behind the [README](../README.md), with the detail the README leaves out.
-Every figure on this page is recomputed from the committed logs by a test
-(`tests/test_select_and_judge.py`, `tests/test_route.py`, `tests/test_docs.py`), so this page
-cannot drift from the runs it describes. [FINDINGS.md](FINDINGS.md) has the failure analysis,
+The historical regression checks compare published figures with committed logs
+(`tests/test_select_and_judge.py`, `tests/test_route.py`, `tests/test_docs.py`).
+[FINDINGS.md](FINDINGS.md) has the failure analysis,
 and [DESIGN.md](DESIGN.md) how each part works.
+
+## Linked local reader
+
+On 15 December 2026, [51 local calls](../results/verification/2026-12-15-linked.json)
+covered the same 17 Meridian fitness questions in each mode. Run
+`python scripts/verify_reader.py --linked` with the pinned checkpoint.
+
+| Retrieval | Graded correct | Exact matches | Reported tokens |
+| --- | --- | --- | --- |
+| Best match | 2/17 | 1 | 1,029 |
+| Top three | 1/17 | 0 | 2,174 |
+| Follow record links | 11/17 | 11 | 1,094 |
+
+The experimental mode follows the first explicit ID or the top search result
+through at most three records. For city, manager, goods and loading bay questions
+it selects the relevant field before generation. This changes retrieval and
+prompt content together. Field rules were developed on these questions.
+All six aggregation and arithmetic questions failed. Exact matches ignore case
+and surrounding whitespace. The grader and checkpoint were unchanged.
+This development result says nothing about unseen tasks or cloud network quality.
+
+## Local reader experiment on 13 December 2026
+
+The [paired record](../results/verification/2026-12-13-reader.json) contains 34 actual
+Neuro-SAN calls to FLAN-T5 Small on the same 17 fitness questions. With one retrieved
+document, T01 and T08 passed, using 1,029 reported tokens across all questions. With
+three documents, only T01 passed, using 2,174 reported tokens in total. No trials were
+dropped. Only T08 with one document exactly matched its canonical answer after trimming
+and case folding. T01 included unrelated text that the name grader accepts.
+
+This measures a single local reader on the fitness set. It gives no evidence about
+the relative quality of the Designer and 2cc4 networks. See the
+[reviewer guide](REVIEWER.md) for the model, tokenizer limits and reproduction command.
+
+## December verification
+
+The [13 December run](proofs/2026-12-13.md) ranked 200 candidates offline,
+checked the services and exercised simulated recovery. The last live
+[Meridian Review](../results/meridian-review/gemini-2026-11-30.json) remains
+30 November. No new provider scores were collected.
+
+For C3, the published 37.1% token reduction and 47.1% cost reduction use
+chunk-level comparisons. Dividing total usage by each arm's own observed
+trial count gives 38.7% fewer tokens and 48.3% lower reported cost per trial. The denominators differ.
+Matching on question and repeat leaves 188 common trials, with 176 correct
+for C3 and 151 for Designer. This descriptive check leaves the original
+analysis and its missing-run sensitivity check intact.
 
 ## Better on all four at once
 

@@ -49,6 +49,7 @@ import hmac  # noqa: E402
 import html  # noqa: E402
 import ipaddress  # noqa: E402
 import re  # noqa: E402
+import sqlite3  # noqa: E402
 import threading  # noqa: E402
 import traceback  # noqa: E402
 import uuid  # noqa: E402
@@ -72,7 +73,7 @@ from esp.eval.runner import (  # noqa: E402
     never_answered,
     write_network,
 )
-from esp.eval.tasks import TASKS, score  # noqa: E402
+from esp.eval.tasks import TASKS, grade  # noqa: E402
 from esp.evolve import paid  # noqa: E402
 from esp.genome.definition import Genome  # noqa: E402
 from esp.genome.seeds import SEEDS  # noqa: E402
@@ -182,7 +183,6 @@ def authorized(header: str) -> bool:
 # taking code.
 NETWORKS_DIR = os.environ.get("ESP_NETWORKS") or None
 _measured = {"count": 0}
-_jobs: dict[str, dict] = {}
 _job_lock = threading.Lock()
 _candidates: dict[str, Candidate] | None = None
 
@@ -194,7 +194,22 @@ _KEY_SHAPES = re.compile(
 
 
 def redact(text: str) -> str:
+    keys = os.environ.get("GOOGLE_API_KEYS", "").split(",")
+    for secret in (ACCESS_TOKEN, *keys, *(os.environ.get(name) for name in
+                                     ("GOOGLE_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY",
+                                      "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"))):
+        if secret and secret in text:
+            text = text.replace(secret, "[redacted key]")
     return _KEY_SHAPES.sub("[redacted key]", text)
+
+
+def _snapshot(value):
+    """Detach every published report and mask credentials before persistence."""
+    if isinstance(value, dict):
+        return {key: _snapshot(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_snapshot(item) for item in value]
+    return redact(value) if isinstance(value, str) else value
 
 
 # A file path in an exception says where this server keeps things. The visitor
@@ -247,10 +262,10 @@ def _count(value) -> int:
         return 0
 
 
-def _save_spend() -> None:
+def _save_spend() -> bool:
     """Write the day's counts. Call with _budget_lock held."""
     if not SPEND_FILE:
-        return
+        return True
     path = Path(SPEND_FILE)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -258,8 +273,19 @@ def _save_spend() -> None:
         scratch.write_text(json.dumps({"day": _spend_day["day"], "asked": _asked["count"],
                                        "measured": _measured["count"]}), encoding="utf-8")
         scratch.replace(path)
-    except OSError as exc:        # a full disk must not take the page down
-        print(f"could not keep the spend count: {exc}", file=sys.stderr)
+    except OSError:
+        log_failure("spend counter")
+        return False
+    return True
+
+
+def _reserve_question() -> bool:
+    """Reserve before contacting a provider, with _budget_lock held."""
+    _asked["count"] += 1
+    if _save_spend():
+        return True
+    _asked["count"] -= 1
+    return False
 
 
 def client_key(request) -> str:
@@ -308,12 +334,12 @@ def _over_client_limit(key: str) -> bool:
     return False
 
 
-def _prune_jobs() -> None:
+def _prune_jobs(jobs: dict) -> None:
     """Drop the oldest finished measurements beyond MAX_KEPT_JOBS. Call with
     _job_lock held; dicts keep insertion order, so the first are the oldest."""
-    finished = [job_id for job_id, job in _jobs.items() if job["state"] != "running"]
+    finished = [job_id for job_id, job in jobs.items() if job["state"] != "running"]
     for job_id in finished[:max(0, len(finished) - MAX_KEPT_JOBS)]:
-        del _jobs[job_id]
+        del jobs[job_id]
 
 
 def candidates() -> dict[str, Candidate]:
@@ -324,15 +350,20 @@ def candidates() -> dict[str, Candidate]:
     return _candidates
 
 
-def run_job(job: dict, chosen: list[Candidate], tasks: list, suite: str) -> None:
+def run_job(job: dict, chosen: list[Candidate], tasks: list, suite: str, checkpoint) -> None:
     """Measure each chosen network in turn. One failing network does not stop
     the others: its row says why, and the rest are still measured."""
+    progress = threading.Lock()
+
     def tick(_result) -> None:
-        job["done"] += 1
+        with progress:
+            job["done"] += 1
+            checkpoint(job)
 
     try:
         for index, candidate in enumerate(chosen):
             job["current"] = candidate.name
+            checkpoint(job)
             before = job["done"]
             try:
                 report = measure_network(candidate.hocon, tasks, suite=suite, on_result=tick)
@@ -370,6 +401,7 @@ def run_job(job: dict, chosen: list[Candidate], tasks: list, suite: str) -> None
         log_failure("measurement job")
     finally:
         job["current"] = None
+        checkpoint(job)
 
 
 def champion():
@@ -462,6 +494,15 @@ class Question(BaseModel):
     # Refused above the length /ask would send, rather than accepted and cut:
     # questions of 1,001 to 4,000 characters were silently shortened.
     question: str = Field(max_length=MAX_QUESTION_CHARS)
+
+
+class SearchRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+
+class LocalQuestion(Question):
+    model_config = {"extra": "forbid"}
+    width: Literal[1, 3, "linked"] = 1
 
 
 class ReviewerQuestion(Question):
@@ -651,57 +692,71 @@ def _charge_retry() -> bool:
         _roll_day()
         if _asked["count"] >= MAX_QUESTIONS:
             return False
-        _asked["count"] += 1
-        _save_spend()
-        return True
+        return _reserve_question()
 
 
 @lru_cache(maxsize=1)
 def recorded_comparison() -> str:
     """Render the public study from fixed, committed artifacts."""
     from html import escape
+    from string import Template
 
     folder = ROOT / "results" / "all-four"
-    study = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
-    judge = study["sets"]["judge"]
-    totals = []
-    details = []
-    for label, name in (("designer", "Designer baseline"), ("c3", "ESP-selected C3")):
+    sets = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["sets"]
+    judge = sets["judge"]
+    cards, trials = [], {}
+    labels = {"designer": "Designer baseline", "c3": "ESP-selected C3"}
+    for label, name in labels.items():
         row = judge["networks"][label]
         missing = judge["missing_runs"].get(label, 0)
-        totals.append(
-            f"<tr><th scope=row>{name}</th><td>{row['correct']}/{row['question_runs']}</td>"
-            f"<td>{missing} unrecorded</td><td>{row['tokens_per_question']:,.0f}</td>"
-            f"<td>${row['dollars_per_question']:.5f}</td></tr>"
+        cards.append(
+            f'<article><h2>{name}</h2><div class="big">{row["accuracy"]:.1%}</div>'
+            f'<small>{row["correct"]}/{row["question_runs"]} correct &middot; '
+            f'{missing} unrecorded</small>'
+            f'<div class="meter"><i style="width:{row["accuracy"]:.1%}"></i></div>'
+            f'<dl><dt>Agents</dt><dd>{row["agents"]}</dd>'
+            f'<dt>Tokens per trial</dt><dd>{row["tokens_per_question"]:,}</dd>'
+            f'<dt>Cost per trial</dt><dd>${row["dollars_per_question"]:.5f}</dd></dl></article>'
         )
         path = folder / "judge-2026-11" / f"{label}.jsonl"
-        answers = []
         for line in path.read_text(encoding="utf-8").splitlines():
             batch = json.loads(line)
             for result in batch["results"]:
-                trial = f"{result['task_id']} · repeat {batch['repeat']}"
-                answer = result["answer"] or result["error"] or "No recorded reply"
-                verdict = ("Unfinished" if result["infrastructure"] else
-                           "Correct" if result["correct"] else "Wrong")
-                answers.append(f"<tr><td>{escape(trial)}</td><td>{verdict}</td>"
-                               f"<td>{escape(answer)}</td></tr>")
-        details.append(f"<details><summary>{name} answers</summary><table>"
-                       "<tr><th>Task</th><th>Outcome</th><th>Recorded reply</th></tr>"
-                       f"{''.join(answers)}</table></details>")
-    return ("<!doctype html><html lang=en><meta charset=utf-8>"
-            '<meta name=viewport content="width=device-width,initial-scale=1">'
-            "<title>Neuro-SAN ESP recorded comparison</title>"
-            "<style>body{font:1rem/1.5 system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}"
-            "table{border-collapse:collapse;width:100%}td,th{padding:.45rem;text-align:left;"
-            "border-bottom:1px solid gray}summary{cursor:pointer;margin-top:1rem}</style>"
-            "<main><h1>Designer vs. ESP</h1><p>Recorded paid experiment. "
-            "Replay uses committed artifacts and makes no model calls.</p>"
-            "<p>100 judge questions, two planned repeats per network. Agent models, topology "
-            "and tool access varied together. The experiment measures those configurations.</p>"
-            "<table><caption>Judge suite results</caption><thead><tr><th>Network</th>"
-            "<th>Correct / recorded</th><th>Missing</th><th>Tokens / question</th>"
-            "<th>Cost / question</th></tr></thead><tbody>"
-            f"{''.join(totals)}</tbody></table>{''.join(details)}</main></html>")
+                key = (result["task_id"], batch["repeat"])
+                pair = trials.setdefault(key, {})
+                if label in pair:
+                    raise ValueError(f"Duplicate trial {label} {key}")
+                pair[label] = result
+
+    rows = []
+    shared = [pair for pair in trials.values() if len(pair) == len(labels)]
+    for (task, repeat), pair in sorted(trials.items()):
+        cells, outcomes = [], []
+        for label in labels:
+            if label not in pair:
+                cells.append('<td class="missing">Unrecorded</td>')
+                continue
+            result = pair[label]
+            answer = result["answer"] or result["error"] or "No recorded reply"
+            outcome = ("unfinished" if result["infrastructure"] else
+                       "correct" if result["correct"] else "wrong")
+            outcomes.append(outcome)
+            cells.append(f'<td class="{outcome}"><b>{outcome.title()}</b>{escape(answer)}</td>')
+        same = len(outcomes) == 2 and outcomes[0] == outcomes[1]
+        kind = "same" if same else "diff"
+        rows.append(f'<tr data-trial="{escape(task)}-{repeat}" class="{kind}">'
+                    f'<td>{escape(task)}<small>Run {repeat + 1}</small></td>{"".join(cells)}</tr>')
+
+    def scoreline(label):
+        network = sets["fresh"]["networks"][label]
+        return f'{network["correct"]}/{network["question_runs"]}'
+
+    template = Template(Path(__file__).with_name("replay.html").read_text(encoding="utf-8"))
+    return template.substitute(
+        cards="".join(cards), rows="".join(rows), matched=len(shared),
+        c3_right=sum(pair["c3"]["correct"] for pair in shared),
+        designer_right=sum(pair["designer"]["correct"] for pair in shared),
+        fresh_c3=scoreline("c3"), fresh_designer=scoreline("designer"))
 
 
 def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
@@ -760,6 +815,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_request, exc):
+        if reviewer_keys:
+            return JSONResponse({"error": "Check the required fields and selected mode."}, 422)
         # FastAPI's own 422 echoes every input back; name the fields instead.
         fields = sorted({".".join(str(part) for part in error.get("loc", ())[1:]) or "body"
                          for error in exc.errors()})
@@ -796,14 +853,61 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
         @app.get("/api/reviewer-example")
         def reviewer_example():
-            return {"question": display_question(SHOWCASE[0])}
+            from importlib.util import find_spec
+
+            from apps.web.local_model import available
+
+            drivers = {"gemini": "google_genai", "openai": "openai", "anthropic": "anthropic",
+                       "openrouter": "openrouter"}
+            providers = {p: model for p, (_, model) in byok.PROVIDERS.items()
+                         if find_spec("langchain_" + drivers[p]) is not None}
+            return {"question": TASKS[0].question, "examples": [t.question for t in TASKS],
+                    "local": available(), "providers": providers}
+
+        @app.post("/api/search")
+        def reviewer_search(payload: SearchRequest, request: Request):
+            if not reviewer_slot.acquire(blocking=False):
+                return JSONResponse({"error": "Another review is in progress."}, 429)
+            try:
+                with _budget_lock:
+                    if _over_client_limit(client_key(request)):
+                        return JSONResponse({"error": "Hourly request limit reached."}, 429)
+                return byok.search()
+            except Exception:
+                return JSONResponse({"error": "Search failed. Check the installation."}, 503)
+            finally:
+                reviewer_slot.release()
+
+        @app.post("/api/local")
+        def local_review(payload: LocalQuestion, request: Request):
+            question = payload.question.strip()
+            if not question:
+                return JSONResponse({"error": "Enter a question."}, 400)
+            if not reviewer_slot.acquire(blocking=False):
+                return JSONResponse({"error": "Another reviewer is running a question."}, 429)
+            try:
+                with _budget_lock:
+                    if _over_client_limit(client_key(request)):
+                        return JSONResponse({"error": "Hourly request limit reached."}, 429)
+                return byok.local_answer(question, payload.width)
+            except byok.MissingRecord:
+                return JSONResponse({"error": "No matching Meridian record. Check the ID."}, 400)
+            except Exception:
+                return JSONResponse({"error": "Local reader failed. Check the model files."}, 503)
+            finally:
+                reviewer_slot.release()
 
         @app.post("/ask")
         def reviewer_ask(payload: ReviewerQuestion, request: Request):
             key = payload.key.get_secret_value().strip()
             key_name, _ = byok.PROVIDERS[payload.provider]
             question = payload.question.strip()
-            if not question or key_problem(key, key_name):
+            if (
+                not question
+                or key in question
+                or key_problem(key, key_name)
+                or byok.mismatched_key(payload.provider, key)
+            ):
                 return JSONResponse({"error": "Check the question and selected provider key."}, 400)
             if not reviewer_slot.acquire(blocking=False):
                 return JSONResponse({"error": "Another reviewer is running a question."}, 429)
@@ -812,8 +916,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                     _roll_day()
                     if _asked["count"] >= MAX_QUESTIONS or _over_client_limit(client_key(request)):
                         return JSONResponse({"error": "This demo reached its request limit."}, 429)
-                    _asked["count"] += 1
-                    _save_spend()
+                    if not _reserve_question():
+                        return JSONResponse({"error": "Spend counter unavailable"}, 503)
                 result = byok.ask(payload.provider, key, payload.network, question)
             finally:
                 reviewer_slot.release()
@@ -830,6 +934,56 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
             return result
 
         return app
+
+    from esp.service.jobs import JobHistory
+
+    directory = os.environ.get("ESP_STATE")
+    if not directory and SPEND_FILE:
+        directory = str(Path(SPEND_FILE).parent)
+    history = JobHistory(Path(directory), MAX_KEPT_JOBS) if directory else None
+    jobs = {}
+    history_failed = False
+    try:
+        if history:
+            jobs = history.recover()
+    except (OSError, sqlite3.Error, ValueError, TypeError):
+        history_failed = True
+        log_failure("measurement history")
+
+    def publish(job: dict) -> None:
+        # Called with _job_lock held. The worker owns its mutable copy.
+        nonlocal history_failed
+        snapshot = dict(job)
+        # IDs and enum values are server-generated. A short token must never
+        # rewrite the state or break the database key.
+        for key in ("current", "reports", "error"):
+            snapshot[key] = _snapshot(job[key])
+        if history:
+            try:
+                history.save(snapshot)
+            except (OSError, sqlite3.Error, TypeError, ValueError) as exc:
+                history_failed = True
+                raise RuntimeError("Measurement history unavailable") from exc
+        jobs[job["id"]] = snapshot
+        _prune_jobs(jobs)
+
+    def checkpoint(job: dict) -> None:
+        with _job_lock:
+            if not history_failed:
+                try:
+                    publish(job)
+                except RuntimeError:
+                    log_failure("measurement checkpoint")
+            if history_failed and job["state"] == "running":
+                raise RuntimeError("Measurement history unavailable")
+
+    def storage_error():
+        return JSONResponse({"error": "Measurement history unavailable"}, status_code=503)
+
+    @app.get("/ready")
+    def ready():
+        # Process liveness is separate. Do not call a provider to probe storage.
+        return storage_error() if history_failed else {"ok": True}
 
     @app.post("/ask")
     def ask(payload: Question, request: Request = None) -> JSONResponse:
@@ -856,8 +1010,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                               f"last hour, this page's share per visitor. Please "
                               f"try again later."},
                     status_code=429)
-            _asked["count"] += 1
-            _save_spend()
+            if not _reserve_question():
+                return JSONResponse({"error": "Spend counter unavailable"}, 503)
 
         started = time.monotonic()
         try:
@@ -908,7 +1062,7 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
             # Never truncated. The old 2,000-character cut existed to protect a
             # one-word benchmark answer from nothing, and it clipped exactly the
             # explanation a person came to read.
-            "answer": answer,
+            "answer": redact(answer),
             "agents": len(SERVED.genome.reachable()),
             "seconds": round(seconds or (time.monotonic() - started), 1),
             "provider": SERVED.provider,
@@ -922,7 +1076,7 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                        if name in SERVED.genome.reachable()},
             "fallback": fallback,
             "expected": expected,
-            "correct": score(expected, answer) if expected else None,
+            "correct": grade(task, answer) if task else None,
         })
 
     @app.get("/api/networks")
@@ -964,8 +1118,9 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         runs = len(wanted) * len(tasks)
         with _job_lock, _budget_lock:
             _roll_day()
-            _prune_jobs()
-            if any(j["state"] == "running" for j in _jobs.values()):
+            if history_failed:
+                return storage_error()
+            if any(j["state"] == "running" for j in jobs.values()):
                 return JSONResponse({"error": "a measurement is already running on this "
                                               "deployment -- try again when it finishes"},
                                     status_code=409)
@@ -975,14 +1130,30 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                     {"error": f"that is {runs} question-runs and this deployment has {left} "
                               f"left of its {MAX_MEASURE}. Every run is paid for; "
                               "ESP_WEB_MAX_MEASURE raises the limit."}, status_code=429)
-            _measured["count"] += runs
-            _save_spend()
-            job_id = uuid.uuid4().hex[:12]
+            job_id = uuid.uuid4().hex
             job = {"id": job_id, "state": "running", "done": 0, "total": runs,
                    "suite": suite, "current": None, "reports": [], "error": None}
-            _jobs[job_id] = job
-        threading.Thread(target=run_job, args=(job, [pool[n] for n in wanted], tasks, suite),
-                         daemon=True).start()
+            try:
+                publish(job)
+            except RuntimeError:
+                log_failure("measurement reservation")
+                return storage_error()
+            _measured["count"] += runs
+            if not _save_spend():
+                _measured["count"] -= runs
+                job.update(state="error", error="Spend counter unavailable")
+                publish(job)
+                return JSONResponse({"error": job["error"]}, 503)
+            try:
+                threading.Thread(target=run_job,
+                                 args=(job, [pool[n] for n in wanted], tasks, suite, checkpoint),
+                                 daemon=True).start()
+            except RuntimeError:
+                _measured["count"] -= runs
+                _save_spend()
+                job.update(state="error", error="Worker could not start")
+                publish(job)
+                return JSONResponse({"error": job["error"]}, status_code=503)
         return JSONResponse({"job": job_id, "runs": runs})
 
     @app.get("/api/jobs/{job_id}")
@@ -990,13 +1161,13 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         if not authorized(request.headers.get("authorization", "")):
             return JSONResponse({"error": "this deployment needs an access token"},
                                 status_code=401)
-        job = _jobs.get(job_id)
+        with _job_lock:
+            if history_failed:
+                return storage_error()
+            job = jobs.get(job_id)
         if job is None:
             return JSONResponse({"error": "no such measurement"}, status_code=404)
-        # Reports carry every network's replies and every provider error as they
-        # came back, so a key a provider echoed would reach whoever holds the
-        # link. Masked here, on the one way out.
-        return JSONResponse(json.loads(redact(json.dumps(job))),
+        return JSONResponse(job,
                             headers={"Cache-Control": "no-store"})
 
     return app
@@ -1017,6 +1188,7 @@ def serve_at_judged_width() -> int:
 
 
 def main() -> int:
+    global SPEND_FILE
     # The key this deployment needs is the one for the provider it serves on,
     # which is the configured one -- not the one the champion was measured on.
     # This used to demand GOOGLE_API_KEY unconditionally, so a deployment
@@ -1050,10 +1222,13 @@ def main() -> int:
     # trusts the header from 127.0.0.1 by default, so behind a local proxy every
     # visitor chose their own address and their own hourly share. client_key
     # reads the header itself, and only when ESP_WEB_TRUST_PROXY says to.
-    # Paid-run reservations and job state are process-local. Ignore
+    if not replay_only and not reviewer_keys and not SPEND_FILE:
+        directory = os.environ.setdefault("ESP_STATE", str(ROOT / "state"))
+        SPEND_FILE = str(Path(directory) / "web_spend.json")
+    # Reservations and the job writer require a single process. Ignore
     # WEB_CONCURRENCY so this entry point cannot split those limits.
     uvicorn.run(build_app(replay_only=replay_only, reviewer_keys=reviewer_keys),
-                host="0.0.0.0", port=port, log_level="info",
+                host=os.environ.get("ESP_WEB_HOST") or "127.0.0.1", port=port, log_level="info",
                 proxy_headers=False, workers=1)
     return 0
 

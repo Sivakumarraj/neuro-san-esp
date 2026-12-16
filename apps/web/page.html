@@ -99,6 +99,8 @@ or <code>answers</code>. A reply is correct if it contains one of them.</span></
 <div class=row><button id=run onclick=runMeasure() disabled>Measure</button>
 <span id=mstatus class=sub style="margin:0"></span></div>
 <progress id=progress value=0 max=1 hidden></progress>
+<p id=bookmark hidden><a id=reportlink target="_blank" rel="noreferrer">Open this report</a>
+  &middot; Save this private link to check progress or view the result later.</p>
 </div>
 <div class=card id=mresult hidden>
 <h2>Results</h2>
@@ -124,7 +126,7 @@ which is what makes the score a measurement of the <i>topology</i> rather than o
 <p class=sub>Source: <a href="https://github.com/Sivakumarraj/neuro-san-esp">github.com/Sivakumarraj/neuro-san-esp</a></p>
 <script>
 const MAXNETS=__MAXNETS__, COUNT=__COUNT__;
-let nets=[], chosen=new Set(), loaded=false;
+let nets=[], chosen=new Set(), loaded=false, measuring=false;
 function el(tag,text,cls){const e=document.createElement(tag); if(text!==undefined)e.textContent=text;
   if(cls)e.className=cls; return e}
 function show(which){
@@ -226,7 +228,7 @@ function questions(){
 }
 function estimate(){
   const q=questions(), n=chosen.size, runs=n*q, e=document.getElementById('estimate');
-  document.getElementById('run').disabled=!(n&&q);
+  document.getElementById('run').disabled=measuring||!(n&&q);
   e.textContent = n&&q ? `${n} network${n>1?'s':''} × ${q} question${q>1?'s':''} = ${runs} runs,`
     +` roughly ${runs*10} model calls. Every call is paid for on this deployment's key.`
     : 'Pick at least one network and one question.';
@@ -237,15 +239,25 @@ async function runMeasure(){
   const run=document.getElementById('run'), st=document.getElementById('mstatus'),
         bar=document.getElementById('progress');
   const custom=document.querySelector('input[name=suite]:checked').value==='custom';
-  run.disabled=true; st.textContent='Starting…'; bar.hidden=false; bar.value=0;
+  measuring=true; run.disabled=true; st.textContent='Starting…'; bar.hidden=false; bar.value=0;
   let r;
   try{
     r=await call('/api/measure',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({networks:[...chosen], suite: custom?document.getElementById('suitetext').value:null})});
-  }catch(e){st.textContent='Error: '+e.message; run.disabled=false; bar.hidden=true; return}
+  }catch(e){st.textContent='Error: '+e.message; measuring=false; estimate(); bar.hidden=true; return}
   const d=r.data;
-  if(!r.ok){st.textContent='Error: '+(d.error||'the server refused'); run.disabled=false; bar.hidden=true; return}
-  poll(d.job);
+  if(!r.ok){st.textContent='Error: '+(d.error||'the server refused'); measuring=false; estimate(); bar.hidden=true; return}
+  history.replaceState(null,'','#job='+d.job);
+  openReport(d.job);
+}
+function openReport(id){
+  document.getElementById('bookmark').hidden=false;
+  document.getElementById('reportlink').href='#job='+id;
+  document.getElementById('mresult').hidden=true;
+  document.getElementById('progress').hidden=false;
+  measuring=true;
+  estimate();
+  poll(id);
 }
 async function poll(id){
   const st=document.getElementById('mstatus'), bar=document.getElementById('progress');
@@ -255,11 +267,11 @@ async function poll(id){
     if(!response.ok) throw new Error(response.data.error||'could not load measurement');
     d=response.data;
   }
-  catch(e){ st.textContent='Error: '+e.message; document.getElementById('run').disabled=false; return }
+  catch(e){ st.textContent='Error: '+e.message; measuring=false; estimate(); return }
   bar.max=d.total||1; bar.value=d.done;
   st.textContent=`${d.done} of ${d.total} processed`+(d.current?` — measuring ${d.current}`:'');
   if(d.state==='running'){ setTimeout(()=>poll(id),2000); return }
-  document.getElementById('run').disabled=false;
+  measuring=false; estimate();
   st.textContent = d.state==='done' ? 'Done.' : 'Stopped: '+(d.error||'unknown error');
   render(d);
 }
@@ -300,5 +312,10 @@ function render(d){
   }
   const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
   document.getElementById('download').href=URL.createObjectURL(blob);
+}
+// A bookmark performs GETs only. Never resubmit uncertain provider work.
+if(typeof location!=='undefined' && /^#job=[a-f0-9]{32}$/.test(location.hash)){
+  show('measure');
+  openReport(location.hash.slice(5));
 }
 </script></html>

@@ -72,6 +72,7 @@ results/meridian-review/*
 
 # A pasted API key. Never committed.
 .env
+.env.txt
 
 # Generated from the service's state by scripts/serve_champion.py. Committing it
 # would let a hand-edited copy drift from the genome that earned the score.
@@ -122,3 +123,20 @@ results/rehearsal/*
 # Your own paid runs (make same-model-run, the reproduce steps in docs/RESULTS.md).
 # The committed ones live under results/.
 runs/
+
+# Private web history, SQLite sidecars and per-deployment spend.
+state/jobs.sqlite3*
+state/web_spend.json*
+
+!results/verification/
+results/verification/*
+!results/verification/2026-12-13.json
+state/web_spend.tmp
+
+!results/verification/2026-12-13-reader.json
+!results/verification/2026-12-15-linked.json
+!results/verification/holdout/
+results/verification/holdout/*
+!results/verification/holdout/reader-fresh.json
+!results/verification/holdout/gemini-pairs-2026-12-16.json
+.esp-python-path

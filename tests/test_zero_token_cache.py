@@ -69,7 +69,8 @@ def test_a_poisoned_record_already_on_disk_is_not_loaded(tmp_path):
     (tmp_path / f"{digest}.json").write_text(json.dumps({
         "genome_hash": digest, "accuracy": 0.0, "seconds": 3.0,
         "tokens": 0, "cost": 0.0, "agents": len(genome.reachable()),
-        "depth": genome.depth(), "results": [], "genome": genome.canonical(),
+        "depth": genome.depth(), "genome": genome.canonical(),
+        "results": [{"task_id": "T01", "correct": False}],
     }), encoding="utf-8")
 
     assert measurements.load(tmp_path) == []
@@ -83,7 +84,8 @@ def test_a_real_measurement_is_still_loaded(tmp_path):
     (tmp_path / f"{digest}.json").write_text(json.dumps({
         "genome_hash": digest, "accuracy": 0.8235, "seconds": 400.0,
         "tokens": 316_074, "cost": 0.0, "agents": len(genome.reachable()),
-        "depth": genome.depth(), "results": [], "genome": genome.canonical(),
+        "depth": genome.depth(), "genome": genome.canonical(),
+        "results": [{"task_id": f"T{i:02}", "correct": i <= 14} for i in range(1, 18)],
     }), encoding="utf-8")
 
     found = measurements.load(tmp_path)
@@ -196,3 +198,31 @@ def test_the_committed_measurements_all_answered_something():
             continue
         assert not all(r.get("infrastructure") for r in results), (
             f"{raw['genome_hash']} never answered a single task")
+
+
+def test_live_cache_checks_task_corpus_and_protocol(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from esp.eval import corpus_tool, runner
+
+    monkeypatch.setattr(runner, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(runner, "NETWORK_DIR", tmp_path)
+    genome = SEEDS["solo"]()
+
+    def measure(path, tasks):
+        result = TaskResult(tasks[0].task_id, tasks[0].hops, True, 1, tasks[0].answer)
+        return runner.SuiteRun([result], 42, 0.1, 1)
+
+    monkeypatch.setattr(runner, "run_suite", measure)
+    tasks = TASKS[:1]
+    assert not evaluate(genome, tasks).from_cache
+    assert evaluate(genome, tasks).from_cache
+    edited = [replace(tasks[0], hops=9)]
+    assert not evaluate(genome, edited).from_cache
+    monkeypatch.setitem(corpus_tool._DOCS, "new", "extra document")
+    assert not evaluate(genome, edited).from_cache
+    cache = runner.cache_path_for(genome, edited)
+    raw = json.loads(cache.read_text(encoding="utf-8"))
+    raw.pop("input_digest")
+    cache.write_text(json.dumps(raw), encoding="utf-8")
+    assert not evaluate(genome, edited).from_cache

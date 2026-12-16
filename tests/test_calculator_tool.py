@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +18,10 @@ from esp.eval.calculator_tool import CalculationError, Calculator, evaluate, sho
 from esp.genome.definition import CALCULATOR_INSTRUCTIONS, CALCULATOR_TOOL, Genome
 from esp.genome.seeds import designer_shaped, flat_pair, solo
 
+# asyncio on Windows requires SystemRoot even in an isolated subprocess.
+_PROCESS_ENV = {k: os.environ[k] for k in
+                ("PATH", "SystemRoot", "TEMP", "TMP", "PYTHONPYCACHEPREFIX", "PYTHONUTF8")
+                if k in os.environ}
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -128,7 +133,7 @@ def test_the_calculator_network_passes_neuro_sans_validator(tmp_path, monkeypatc
     path = tmp_path / "calc.hocon"
     path.write_text(flat_pair().with_calculator("Coordinator").to_hocon(), encoding="utf-8")
     env = {"AGENT_TOOL_PATH": str(ROOT), "PYTHONPATH": str(ROOT),
-           "PATH": __import__("os").environ.get("PATH", "")}
+           **_PROCESS_ENV}
     done = subprocess.run([sys.executable, "-m", "neuro_san.client.hocon_validator_cli",
                            str(path)], capture_output=True, text=True, env=env, timeout=120,
                           check=False)

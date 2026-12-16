@@ -164,3 +164,9 @@ def test_the_plan_refuses_networks_stage_8_did_not_measure():
                  ESP_MODEL_TIERS="gemini-3.5-flash-lite,gemini-3.5-flash")
     assert done.returncode == 1
     assert "refused" in done.stdout
+
+
+def test_nested_replies_never_become_the_network_answer():
+    messages = _run()
+    assert runner.read_reply(messages[:-1])[0] == ""
+    assert runner.read_reply([*messages, messages[2]])[0] == "90875"

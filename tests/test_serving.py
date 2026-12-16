@@ -352,6 +352,7 @@ _UNRELEASED = [("claude-opus-99", "anthropic"), ("gpt-99", "openai"),
                ("gemini-99-flash", "gemini")]
 
 
+@pytest.mark.usefixtures("offline_sdk")
 @pytest.mark.parametrize("model, provider", _UNRELEASED)
 def test_a_model_newer_than_neuro_san_is_passed_to_its_provider(model, provider, monkeypatch):
     """A bare name neuro-san does not list fails inside every agent."""

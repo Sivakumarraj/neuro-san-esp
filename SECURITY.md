@@ -24,11 +24,21 @@ an agent obeyed it, because there is nothing of value there.
 
 ## Credentials
 
-The provider key -- `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GOOGLE_API_KEY` --
-is read from the environment or a gitignored `.env` and never written anywhere
-else, never logged, and never placed in a genome, a HOCON file, a cache entry or a report.
-The repository contains no key material; `.gitignore` excludes the cache and
-generated networks.
+The operator CLI reads provider credentials from the environment or a private
+`.env`. Supported variables include `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+`OPENROUTER_API_KEY` and `GOOGLE_API_KEY`. Keep keys out of scripts and commits.
+
+The private reviewer accepts a key per request. Use the loopback launcher on a
+trusted computer. It passes the selected key to a short-lived worker over stdin.
+The worker uses a temporary home and inherits proxy and certificate settings.
+Check those settings before using a real key. Process isolation does not protect
+against a compromised host or an untrusted proxy.
+
+Recognizable provider mismatches and questions containing the submitted key
+are rejected before dispatch. Format checks cannot authenticate a key. Questions,
+answers and downloaded JSON can still contain sensitive text. Keep secrets out of
+questions and review exports before sharing. The invitation grants access until
+the process exits. Close the server after the session.
 
 Rotate any key that has been pasted into a chat window, an issue or a log,
 whether or not it was used.
@@ -40,9 +50,9 @@ timings, and the **first 400 characters of each answer**. Answers are model
 output about a fictional corpus, but they are model output: treat the cache as
 untrusted text, not as something to render unescaped.
 
-Evaluation results are keyed by genome hash. The hash covers the network's
-structure, instructions and models — not its answers — so a cache entry cannot
-be used to recover anything about the environment it ran in.
+Treat cached evaluations as private. They contain network definitions, model
+settings and task output. A genome hash identifies a design and provides no
+confidentiality. The Docker context excludes private runs and runtime state.
 
 ## Failure modes that matter more than they look
 
@@ -65,9 +75,18 @@ reporting on this repository (**Security → Report a vulnerability**), not in a
 public issue. Include what an attacker controls, what they reach, and the
 smallest reproduction you have. Reports are acknowledged within a week.
 
+## Private measurement data
+
+The live web service can store questions, expected answers, replies and errors
+in SQLite. Report links identify jobs and should stay private. Set a strong
+`ESP_WEB_TOKEN`, restrict access to the state directory and use HTTPS on any
+remote connection. Key masking is a precaution. Do not submit credentials or
+sensitive data. All authorized users share one security boundary. Use replay
+for public demos. See [storage and retention](SERVING.md#measurement-history).
+
 ## The public web page
 
-Every question is paid for, so `apps/web/serve.py` caps questions and measurement runs per
+In operator-funded mode, `apps/web/serve.py` caps questions and measurement runs per
 UTC day, gives each visitor a share per hour, and keeps the day's counts in
 `ESP_WEB_SPEND_FILE` so a restart does not reset them. Any error shown to a visitor passes
 through a filter that replaces anything shaped like a provider key, because provider errors

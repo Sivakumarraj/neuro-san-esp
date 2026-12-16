@@ -27,6 +27,11 @@ def test_review_site_image_defaults_to_key_free_replay():
     assert re.search(r"\bESP_WEB_REPLAY_ONLY=1\b", HF_DOCKERFILE)
 
 
+def test_reviewer_image_ships_the_search_entry_point():
+    assert "COPY scripts/offline_search.py ./scripts/" in HF_DOCKERFILE
+    assert "COPY tests/fixtures ./tests/fixtures" in HF_DOCKERFILE
+
+
 def copied() -> set[str]:
     """Top-level paths the image receives."""
     paths: set[str] = set()
@@ -145,3 +150,4 @@ def test_a_key_never_reaches_the_build_context():
     the day somebody writes `COPY . .`."""
     ignored = (ROOT / ".dockerignore").read_text(encoding="utf-8").split()
     assert ".env" in ignored
+    assert {"runs", "state", ".coverage", ".coverage.*"} <= set(ignored)

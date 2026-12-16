@@ -99,11 +99,23 @@ def _committed():
 
 
 def test_every_committed_verdict_is_unchanged():
-    """The stricter rule must not re-score history: all 272 committed replies
-    are graded as they were recorded."""
+    """Regrade every archived reply, including both local reader experiments."""
     seen = 0
     for task, record in _committed():
         seen += 1
         assert grade(task, record["answer"]) is bool(record["correct"]), (task.task_id,
                                                                           record["answer"])
-    assert seen == 272
+    # Historical replies plus the two-mode and three-mode reader runs.
+    assert seen == 272 + (2 + 3) * len(TASKS)
+
+
+@pytest.mark.parametrize(("expected", "reply"), [
+    ("London", "Not London, actually Paris"),
+    ("D01", "D010"),
+    ("4500", "The answer is not 4,500."),
+    ("London", "It isn't London."),
+])
+def test_rejects_denied_answers_and_partial_identifiers(expected, reply):
+    task = Task("demo", "Give the answer", expected, 1)
+    assert not grade(task, reply)
+    assert grade(task, f"The answer is {expected}.")

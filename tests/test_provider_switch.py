@@ -13,6 +13,7 @@ itself. That is the same job `esp/eval/failover.py` does by hand for Google.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +23,10 @@ import pytest
 from esp.config import key_name_for, llm_config
 from esp.eval.failover import models_named
 
+# asyncio on Windows requires SystemRoot even in an isolated subprocess.
+_PROCESS_ENV = {k: os.environ[k] for k in
+                ("PATH", "SystemRoot", "TEMP", "TMP", "PYTHONPYCACHEPREFIX", "PYTHONUTF8")
+                if k in os.environ}
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -110,7 +115,7 @@ def render(env: dict[str, str]) -> str:
             "g=designer_shaped();print(g.genome_hash());print(g.to_hocon())")
     finished = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, text=True, capture_output=True,
-        env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT), **env})
+        env={**_PROCESS_ENV, "PYTHONPATH": str(ROOT), **env})
     assert finished.returncode == 0, finished.stderr
     return finished.stdout
 
@@ -166,7 +171,7 @@ def test_a_model_change_does_not_look_like_an_evolved_candidate():
     finished = subprocess.run(
         [sys.executable, "scripts/serve_champion.py", "--state", "no-such-state"],
         cwd=ROOT, text=True, capture_output=True,
-        env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT),
+        env={**_PROCESS_ENV, "PYTHONPATH": str(ROOT),
              "ESP_DEFAULT_MODEL": "gemini-3.5-flash-lite",
              "ESP_MODEL_TIERS": "gemini-3.5-flash-lite"})
 

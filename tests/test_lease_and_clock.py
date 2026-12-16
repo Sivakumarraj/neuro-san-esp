@@ -10,6 +10,7 @@ neither failure shows up in a single-threaded test on the machine that wrote it.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -20,6 +21,10 @@ from pathlib import Path
 from esp.service import state as state_module
 from esp.service.state import Lease, ServiceState
 
+# asyncio on Windows requires SystemRoot even in an isolated subprocess.
+_PROCESS_ENV = {k: os.environ[k] for k in
+                ("PATH", "SystemRoot", "TEMP", "TMP", "PYTHONPYCACHEPREFIX", "PYTHONUTF8")
+                if k in os.environ}
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -78,7 +83,7 @@ def test_the_lease_is_exclusive_between_processes_not_only_threads(tmp_path):
     running = [
         subprocess.Popen([sys.executable, str(script), str(directory), f"p{i}"],
                          cwd=ROOT, stdout=subprocess.PIPE, text=True,
-                         env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT)})
+                         env={**_PROCESS_ENV, "PYTHONPATH": str(ROOT)})
         for i in range(8)
     ]
     outcomes = [p.communicate()[0].strip() for p in running]
@@ -144,3 +149,24 @@ def test_an_exhausted_model_stays_exhausted_across_a_local_midnight(monkeypatch)
     # move out from under the lookup when it does.
     keys = set(service.exhausted)
     assert keys == {datetime.now(UTC).date().isoformat()}, keys
+
+
+def test_wake_entry_points_do_not_pass_prelease_state(monkeypatch):
+    from apps.optimizer import run_optimizer
+    from esp.service import coded_tools
+    from esp.service.optimizer import WakeReport
+
+    observed = []
+
+    def record(state=None):
+        observed.append(state)
+        return WakeReport(acquired=False)
+
+    monkeypatch.setattr(run_optimizer, "run_checks", lambda **kwargs: [])
+    monkeypatch.setattr(run_optimizer, "bootstrap", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["run_optimizer.py"])
+    for module in (run_optimizer, coded_tools):
+        monkeypatch.setattr(module, "wake", record)
+    assert run_optimizer.main() == 0
+    coded_tools.RunWake().invoke({}, {})
+    assert observed == [None, None]

@@ -216,9 +216,8 @@ def test_finished_measurements_do_not_accumulate_for_ever(monkeypatch):
     monkeypatch.setattr(serve, "MAX_KEPT_JOBS", 2)
     jobs = {f"j{i}": {"state": "done"} for i in range(5)}
     jobs["live"] = {"state": "running"}
-    monkeypatch.setattr(serve, "_jobs", jobs)
-    serve._prune_jobs()
-    assert list(serve._jobs) == ["j3", "j4", "live"]
+    serve._prune_jobs(jobs)
+    assert list(jobs) == ["j3", "j4", "live"]
 
 
 def test_an_empty_question_costs_nothing(client, monkeypatch):
@@ -417,7 +416,6 @@ def _wait(client, job_id):
 @pytest.fixture
 def measuring(monkeypatch):
     monkeypatch.setattr(serve, "_measured", {"count": 0})
-    monkeypatch.setattr(serve, "_jobs", {})
     monkeypatch.setattr(serve, "SPEND_FILE", None)
     monkeypatch.setattr(serve, "MAX_MEASURE", 1000)
     return TestClient(serve.build_app())
@@ -560,8 +558,9 @@ def test_a_measurement_runs_reports_every_network_and_marks_the_front(measuring,
 
 
 def test_only_one_measurement_runs_at_a_time(measuring, monkeypatch):
-    monkeypatch.setattr(serve, "_jobs", {"x": {"state": "running"}})
+    monkeypatch.setattr(serve, "run_job", lambda *args: None)
     first = measuring.get("/api/networks").json()[0]["id"]
+    assert measuring.post("/api/measure", json={"networks": [first]}).status_code == 200
     assert measuring.post("/api/measure", json={"networks": [first]}).status_code == 409
 
 
@@ -749,7 +748,7 @@ def test_a_failure_shown_to_a_visitor_hides_server_paths(client, monkeypatch):
     assert "/app/.esp-networks" not in error and "[path]" in error
 
 
-def test_the_server_never_takes_the_client_address_from_a_header(monkeypatch):
+def test_the_server_never_takes_the_client_address_from_a_header(monkeypatch, tmp_path):
     """uvicorn trusts X-Forwarded-For from 127.0.0.1 by default, so behind a
     local proxy every visitor chose their own address and hourly share."""
     import uvicorn
@@ -758,12 +757,15 @@ def test_the_server_never_takes_the_client_address_from_a_header(monkeypatch):
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
     monkeypatch.setattr(serve.corpus_tool, "MAX_RESULTS", serve.corpus_tool.MAX_RESULTS)
     monkeypatch.setattr(serve, "key_problem", lambda *a: None)
+    monkeypatch.setattr(serve, "SPEND_FILE", None)
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
     monkeypatch.setenv(serve.key_name_for(serve.SERVED.genome.default_model), "set")
     assert serve.main() == 0
     assert seen["proxy_headers"] is False
 
 
 def test_server_keeps_budget_and_jobs_in_one_worker(monkeypatch):
+    monkeypatch.setenv("ESP_WEB_HOST", "127.0.0.1")
     import uvicorn
 
     seen = {}
@@ -772,6 +774,7 @@ def test_server_keeps_budget_and_jobs_in_one_worker(monkeypatch):
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
     assert serve.main() == 0
     assert seen["workers"] == 1
+    assert seen["host"] == "127.0.0.1"
 
 
 def test_an_oversized_body_is_refused_before_it_is_read(client, monkeypatch):
@@ -913,3 +916,199 @@ def test_every_response_carries_a_request_id_that_is_logged(client, caplog):
     assert odd.headers["X-Request-ID"] != "bad id\nforged line"
     assert any("id=visitor-42" in r.getMessage() and "/health 200" in r.getMessage()
                for r in caplog.records)
+
+
+def test_durable_job_history(measuring, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
+    monkeypatch.setattr(serve, "MAX_KEPT_JOBS", 2)
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "secret-for-history")
+    auth = {"Authorization": "Bearer secret-for-history"}
+    network = next(iter(serve.candidates()))
+
+    def measure(*args, on_result, **kwargs):
+        on_result(None)
+        report = _report((0.75, 1000))
+        report.questions["Q0"] = "secret-for-history"
+        return report
+
+    monkeypatch.setattr(serve, "measure_network", measure)
+    client = TestClient(serve.build_app(), headers=auth)
+    ids = []
+    for _ in range(3):
+        job = client.post("/api/measure", json={"networks": [network]}).json()["job"]
+        ids.append(job)
+        latest = _wait(client, job)
+        assert latest["state"] == "done"
+    restored = TestClient(serve.build_app())
+    path = f"/api/jobs/{job}"
+    assert restored.get(path).status_code == 401
+    assert restored.get(f"/api/jobs/{ids[0]}", headers=auth).status_code == 404
+    assert restored.get(f"/api/jobs/{ids[1]}", headers=auth).status_code == 200
+    with ThreadPoolExecutor(5) as readers:
+        for response in readers.map(lambda _: restored.get(path, headers=auth), range(10)):
+            assert response.json() == latest
+            assert "secret-for-history" not in response.text
+    assert b"secret-for-history" not in (tmp_path / "jobs.sqlite3").read_bytes()
+
+
+def test_interrupted_job_is_never_retried(measuring, tmp_path, monkeypatch):
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
+    monkeypatch.setattr(serve, "run_job", lambda *args: None)
+    client = TestClient(serve.build_app())
+    payload = {"networks": [next(iter(serve.candidates()))]}
+    job = client.post("/api/measure", json=payload).json()["job"]
+    assert client.post("/api/measure", json=payload).status_code == 409
+    restored = TestClient(serve.build_app())
+    row = restored.get(f"/api/jobs/{job}").json()
+    assert row["state"] == "error" and "interrupt" in row["error"].lower()
+    assert row["current"] is None and row["done"] == 0
+
+
+def test_history_failure_blocks_spend(measuring, tmp_path, monkeypatch):
+    invalid = tmp_path / "file"
+    invalid.touch()
+    monkeypatch.setenv("ESP_STATE", str(invalid))
+    called = []
+    monkeypatch.setattr(serve, "run_job", lambda *args: called.append(1))
+    client = TestClient(serve.build_app())
+    payload = {"networks": [next(iter(serve.candidates()))]}
+    assert client.post("/api/measure", json=payload).status_code == 503
+    assert client.get("/api/jobs/unknown").status_code == 503
+    assert not called and not serve._measured["count"]
+
+
+def test_restricted_modes_skip_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "demo")
+    serve.build_app(replay_only=True)
+    serve.build_app(reviewer_keys=True)
+    assert not list(tmp_path.iterdir())
+
+
+def test_unwritable_spend_ledger_blocks_measurement(measuring, tmp_path, monkeypatch):
+    monkeypatch.setattr(serve, "SPEND_FILE", str(tmp_path))
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
+    called = []
+    monkeypatch.setattr(serve, "run_job", lambda *args: called.append(1))
+    client = TestClient(serve.build_app())
+    payload = {"networks": [next(iter(serve.candidates()))]}
+    assert client.post("/api/measure", json=payload).status_code == 503
+    assert not called and not serve._measured["count"]
+
+
+def test_playground_rejects_explicit_negation(client, monkeypatch):
+    task = serve.TASKS[0]
+    monkeypatch.setattr(serve, "_ask", lambda *a: (f"not {task.answer}", {}, 0.1))
+    result = client.post("/ask", json={"question": task.question})
+    assert result.json()["correct"] is False
+
+
+def test_recovered_partial_report_survives_second_restart(tmp_path):
+    from esp.service.jobs import JobHistory
+
+    history = JobHistory(tmp_path, 2)
+    assert history.recover() == {}
+    partial = {"id": "a", "state": "running", "done": 2, "current": "network",
+               "reports": [{"accuracy": 0.5}], "total": 4}
+    history.save(partial)
+    recovered = history.recover()["a"]
+    assert recovered["reports"] == partial["reports"]
+    assert recovered["state"] == "error" and recovered["done"] == 2
+    assert history.recover()["a"] == recovered
+
+
+def test_report_bookmark_only_reads_existing_job(client):
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    script = client.get("/").text.split("<script>")[1].split("</script>")[0]
+    harness = """
+const id = 'a'.repeat(32), location = {hash:'#job='+id};
+const elements = {};
+global.document = {
+  getElementById: key => elements[key] ??= {setAttribute(){}},
+  querySelector: () => ({value:'builtin'})
+};
+const paths = [];
+async function fetch(path, options) {
+  if (options.method) throw new Error('no writes allowed');
+  paths.push(path);
+  return {ok:true, text:async () => JSON.stringify(path==='/api/networks' ? [] :
+    {state:'error',error:'interrupted',reports:[],done:1,total:4})};
+}
+setImmediate(() => {
+  const assert = require('node:assert/strict');
+  assert.deepEqual(paths.sort(), ['/api/jobs/'+id, '/api/networks']);
+  assert.equal(elements.mstatus.textContent, 'Stopped: interrupted');
+  assert.equal(elements.run.disabled, true);
+});
+"""
+    result = subprocess.run([node, "-"], input=harness + script, capture_output=True,
+                            encoding="utf-8", timeout=20, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_sanitized_ask_success(client, monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "fake-local-provider-credential")
+    monkeypatch.setattr(serve, "_ask", lambda *a: ("fake-local-provider-credential", {}, 1))
+    response = client.post("/ask", json={"question": "what?"})
+    assert response.status_code == 200
+    assert "fake-local-provider-credential" not in response.text
+
+
+def test_broken_history_stops_readiness_and_new_jobs(tmp_path, monkeypatch):
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
+    monkeypatch.setattr(serve, "MAX_MEASURE", 1000)
+    called = []
+    monkeypatch.setattr(serve, "run_job", lambda *args: called.append(1))
+    client = TestClient(serve.build_app())
+    assert client.get("/ready").status_code == 200
+    (tmp_path / "jobs.sqlite3").write_bytes(b"database is corrupt")
+    payload = {"networks": [next(iter(serve.candidates()))]}
+    assert client.post("/api/measure", json=payload).status_code == 503
+    assert client.get("/ready").status_code == 503
+    assert client.get("/health").status_code == 200
+    assert not called
+
+
+def test_corrupt_job_data_is_not_returned(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+
+    from esp.service.jobs import JobHistory
+
+    monkeypatch.setenv("ESP_STATE", str(tmp_path))
+    db = JobHistory(tmp_path, 10)
+    db.recover()
+    with closing(sqlite3.connect(db.path)) as connection, connection:
+        connection.execute("INSERT INTO jobs VALUES ('job', 'done', '[]')")
+    client = TestClient(serve.build_app())
+    assert client.get("/api/jobs/job").status_code == 503
+
+
+def test_replay_compares_the_same_trials_and_never_invents_missing_answers():
+    source = serve.recorded_comparison()
+    assert source.count('data-trial="') == 200
+    assert source.count('class="missing"') == 12
+    assert source.count('class="correct"') == 151 + 187
+    assert source.count('class="wrong"') == (188 - 151) + (200 - 187)
+    assert source.count('data-trial="J100-1"') == 1
+    assert 'id="differences"' in source
+    assert "71/80" in source and "60/80" in source
+    assert "<script" not in source and "https://" not in source
+
+
+def test_cli_defaults_to_private_loopback(monkeypatch):
+    import uvicorn
+
+    monkeypatch.delenv("ESP_WEB_HOST", raising=False)
+    monkeypatch.setenv("ESP_WEB_REPLAY_ONLY", "1")
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
+    assert serve.main() == 0
+    assert seen["host"] == "127.0.0.1"

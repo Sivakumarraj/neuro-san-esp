@@ -28,6 +28,69 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Gemini pilot · 16 December 2026
+
+**2cc4 used 15.2% fewer reported tokens across 40 matched questions.**
+It answered one more question correctly. Both networks used the same configured
+Gemini model and retrieval width on a synthetic logistics benchmark.
+
+| Network | Correct | Tokens | Model calls | Total seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Designer | 23/40 | 150,239 | 368 | 1,803.69 |
+| ESP candidate 2cc4 | 24/40 | 127,405 | 309 | 1,521.22 |
+
+2cc4 used fewer tokens on 29 of 40 pairs. Only token use passed the adjusted
+paired sign test across four metrics (p = 0.026). The FRESH subset alone
+did not replicate that result. Accuracy and speed improvements remain uncertain.
+Four responses timed out and 27 were pending when quota ran out. Totals exclude
+failed attempts and unpaired answers. This pilot compares two networks.
+It cannot establish that evolutionary search beats other selection methods.
+
+[One-page PDF](output/pdf/ESP-Interim-Evidence.pdf) ·
+[Methods and raw answers](docs/GEMINI-PILOT.md) ·
+[Recompute statistics offline](docs/GEMINI-PILOT.md#offline-analysis)
+
+## Open the private reviewer
+
+On Windows, double-click **Start-ESP.cmd** and press **Start** for a key-free ESP search.
+A clean setup needs Python 3.12 with the Windows launcher and internet for the first install.
+The browser also offers one-question runs using a personal provider key or an optional local model.
+Read the [setup and evidence guide](docs/REVIEWER.md) before using a paid provider.
+
+The 13 December local reader made 34 real Neuro-SAN calls. It passed 2/17 questions with
+one document and 1/17 with three. This single-agent baseline is weak. The
+[full responses](results/verification/2026-12-13-reader.json) include the incorrect answers.
+
+On 15 December, **Follow record links** answered 11/17 of the same questions
+correctly using a single local reader. The rules were developed on this set.
+All six arithmetic and aggregation questions failed. [Reproduce the three modes](docs/RESULTS.md#linked-local-reader).
+
+For a controlled offline comparison, run `python -m scripts.budget_replay` from the
+repository root. [The replay protocol](docs/REVIEWER.md#fixed-model-budget-replay)
+charges every search method for eight starting labels and one additional choice.
+All three methods tied on this split. It provides no evidence of evaluation savings.
+
+## Local verification on 13 December 2026
+
+The earlier Windows run exercised search, replay and Studio without a provider key.
+[Verification notes](docs/proofs/2026-12-13.md) and
+[the result record](results/verification/2026-12-13.json) separate the latest
+checks from paid experiments. The newest recorded live comparison remains
+[30 November](#latest-live-readings-gemini-free-tier).
+
+| Check | Observed result |
+| --- | --- |
+| Windows verification | 1,103 passed across groups and reruns, one POSIX-only check skipped. ESP statement coverage reached 89.21%. |
+| Offline search | 200 distinct candidates from 12 stored evaluations. Eight tied at +0.8962 predicted fitness. |
+| Predictor check | Accuracy beat its shuffled baseline. Token prediction failed and was excluded. |
+| Replay | Home, replay and health worked. Both paid POST routes returned 404. |
+| Studio | 12 measured networks, two held-out variants and the evaluator returned graphs. No optimizer was scheduled. |
+| Measurement recovery | Completed reports survive restart. Interrupted work stops and keeps completed network reports. |
+
+**Release scope.** Use one server process on a private machine with persistent
+storage. A new provider comparison, container verification and hosted load testing
+remain open. No new accuracy, cost saving or winning topology follows from this run.
+
 ## Architecture
 
 ```mermaid
@@ -60,6 +123,8 @@ learned per-question Prescriptor did not pass its held-out test.
 
 - Follow the [reviewer guide](docs/SUBMISSION.md) to open the recorded comparison and browse the
   registered networks in Studio. The replay does not require a provider key.
+  It pairs all 200 planned trials by question and repeat. Select **Show only
+  different outcomes or missing replies** to inspect disagreements.
 - See the [latest live readings](#latest-live-readings-gemini-free-tier) for the matched
   Designer and `2cc4` comparison on Gemini 3.5 Flash-Lite, and the
   [final run and release verification](#final-run-and-release-verification-november-30-2026)
@@ -522,9 +587,26 @@ make uncertainty # whether two runs agree, as a gate and as a flag, from the com
 make holdout     # select on half the questions, judge on the other half
 ```
 
-On Windows, run these commands in WSL with Python 3.12 and GNU Make. Clone
-under your Linux home directory and create the virtual environment there.
-Use the Windows browser to open the localhost URLs printed by the services.
+### Windows PowerShell without Make
+
+From the checkout root, use a Python 3.12 environment. The installation needs
+package access. Search and replay use local evidence and need no provider key.
+
+```powershell
+py -3.12 -m venv .venv
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install -e ".[dev]"
+$env:PYTHONPATH = $PWD.Path
+$env:ESP_NO_DOTENV = "1"
+& $python scripts/offline_search.py --cache tests/fixtures/cache --pool 200
+$env:ESP_WEB_HOST = "127.0.0.1"
+$env:ESP_WEB_REPLAY_ONLY = "1"
+& $python apps/web/serve.py
+```
+
+Open [the local replay](http://127.0.0.1:7860). Stop it with Ctrl+C.
+For [Studio](docs/SUBMISSION.md#neuro-san-studio), use the same PowerShell session.
+For Make targets, use a separate Linux or WSL environment.
 
 The container installs `requirements.lock` into a separate runtime environment.
 Use the developer install above for Studio. Its gTTS dependency requires a

@@ -1,0 +1,297 @@
+{
+  "run_id": "esp-local-20261213-0010-ist",
+  "base_commit": "80644a0633b167e7f5155af23399a6a5afffb3c7",
+  "scope": "Local changes on release/esp-hardening-20261212. Offline verification only.",
+  "versions": {
+    "python": "3.12.13",
+    "neuro-san": "0.7.5",
+    "nsflow": "0.7.3",
+    "pytest": "9.1.1",
+    "ruff": "0.16.8"
+  },
+  "live": {
+    "status": "BLOCKED",
+    "reason": "No verified free provider route or running compatible local model",
+    "attempts": 0,
+    "completed": 0,
+    "provider_calls": 0,
+    "tokens": 0,
+    "provider_spend_usd": 0,
+    "accuracy": null
+  },
+  "offline": {
+    "seed": 20260821,
+    "training_evaluations": 12,
+    "candidate_count": 200,
+    "invalid": 52,
+    "duplicates": 196,
+    "already_measured": 54,
+    "top_ties": 8,
+    "top_predicted_fitness": 0.8962,
+    "accuracy_margin": 0.787,
+    "token_margin": -0.427,
+    "token_prediction_used": false,
+    "provider_calls": 0
+  },
+  "services": {
+    "start_utc": "2026-12-12T18:36:57.749664+00:00",
+    "replay": {
+      "GET /health": 200,
+      "GET /": 200,
+      "GET /replay": 200,
+      "POST /ask": 404,
+      "POST /api/measure": 404
+    },
+    "nsflow_home": 200,
+    "nsflow_ping": 200,
+    "graphs_http_200": [
+      "evaluator",
+      "h1_heldout_2cc4",
+      "h2_heldout_designer",
+      "r01_evolved_reassign_model_3bf9c008",
+      "r02_evolved_reassign_model_6859dda0",
+      "r03_evolved_split_agent_deca12e8",
+      "r04_evolved_merge_agents_4c20dbbe",
+      "r05_evolved_toggle_search",
+      "r06_evolved_split_agent_bb3340f7",
+      "r07_evolved_add_agent",
+      "r08_evolved_merge_agents_39fd57c6",
+      "r09_seed_flat_pair",
+      "r10_seed_solo",
+      "r11_seed_designer_shaped",
+      "r12_evolved_rewire"
+    ],
+    "optimizer_scheduled": false,
+    "health_probe_8081": "Windows SO_REUSEPORT unsupported",
+    "stopped": true,
+    "simulated_http_restarts": {
+      "process_starts": 3,
+      "finished_questions": 17,
+      "interrupted_after_questions": 1,
+      "restored_state": "error",
+      "unauthorized_status": 401,
+      "overlap_status": 409,
+      "saved_reservation_count": 34,
+      "provider_calls": 0
+    },
+    "standalone_matches_http": true
+  },
+  "simulation": {
+    "manifest": {
+      "schema": 1,
+      "suite": "meridian-review",
+      "task_count": 12,
+      "tasks_sha256": "836c9a5303a58696e53184bb1b17a1d0c7154767d3a63ffe8d8b05653e4511b2",
+      "repeats": 1,
+      "chunk_size": 1,
+      "provider": "gemini",
+      "rehearsal": true,
+      "networks": {
+        "designer": "4bf49cf0fc0eab02",
+        "2cc4": "abd9af3524e561f8"
+      },
+      "settings": {
+        "search_results": 10,
+        "max_steps": 40,
+        "max_execution_seconds": 240
+      }
+    },
+    "paused_after": 2,
+    "completed": 24,
+    "skipped_on_rerun": 24,
+    "provider_calls": 0
+  },
+  "historical": {
+    "cost_basis": "USD reported and listed totals from per-chunk telemetry. No invoice verification. Seconds are summed chunk times.",
+    "comparisons": {
+      "structure/judge-nano-2026-11": {
+        "2cc4-nano": {
+          "sha256": "e3d692115aed0d1f4ac1208e41253982d1116367d579b2f8456852896d4c54ed",
+          "genome": "2cc4231b7d3fb81d",
+          "models": {
+            "Coordinator": "gpt-5.4-nano",
+            "Researcher": "gpt-5.4-nano"
+          },
+          "trials": 200,
+          "correct": 164,
+          "tokens": 919257,
+          "requests": 1097,
+          "seconds": 1666.94,
+          "reported_cost": 0.237831,
+          "listed_cost": 0.280347
+        },
+        "designer": {
+          "sha256": "8c0ace5f25eb4c35f63256c6d70d2a69881a47dd734182f1b16168fc91c8eadf",
+          "genome": "0378ca26cd9fe977",
+          "models": {
+            "ContractSpecialist": "gpt-5.4-nano",
+            "Coordinator": "gpt-5.4-nano",
+            "DepotSpecialist": "gpt-5.4-nano",
+            "IncidentSpecialist": "gpt-5.4-nano"
+          },
+          "trials": 200,
+          "correct": 168,
+          "tokens": 1077007,
+          "requests": 1482,
+          "seconds": 2232.56,
+          "reported_cost": 0.278561,
+          "listed_cost": 0.328461
+        },
+        "matched": {
+          "trials": 200,
+          "correct": {
+            "2cc4-nano": 164,
+            "designer": 168
+          }
+        }
+      },
+      "all-four/judge-2026-11": {
+        "c3": {
+          "sha256": "030a194e0f649266664f50064b6f2606cc29d0a9bf19fac219be9b74d996c282",
+          "genome": "f4e9e494442f9888",
+          "models": {
+            "Coordinator": "gpt-5.4-nano",
+            "Researcher": "gpt-4o-mini"
+          },
+          "trials": 200,
+          "correct": 187,
+          "tokens": 668827,
+          "requests": 1150,
+          "seconds": 1138.32,
+          "reported_cost": 0.14476,
+          "listed_cost": 0.159835
+        },
+        "designer": {
+          "sha256": "672bc8ab6c907b4e5d2334e33d16c01977a0f0976a396c3d0242c906c11f5bbd",
+          "genome": "0378ca26cd9fe977",
+          "models": {
+            "ContractSpecialist": "gpt-5.4-nano",
+            "Coordinator": "gpt-5.4-nano",
+            "DepotSpecialist": "gpt-5.4-nano",
+            "IncidentSpecialist": "gpt-5.4-nano"
+          },
+          "trials": 188,
+          "correct": 151,
+          "tokens": 1026070,
+          "requests": 1371,
+          "seconds": 2257.57,
+          "reported_cost": 0.263442,
+          "listed_cost": 0.312933
+        },
+        "matched": {
+          "trials": 188,
+          "correct": {
+            "c3": 176,
+            "designer": 151
+          }
+        }
+      },
+      "all-four/fresh-2026-11": {
+        "c3": {
+          "sha256": "e3c3b5c4c368a3821e8aaab14bd2260633e4cd5e6068d668f7e834f17d60b66e",
+          "genome": "f4e9e494442f9888",
+          "models": {
+            "Coordinator": "gpt-5.4-nano",
+            "Researcher": "gpt-4o-mini"
+          },
+          "trials": 80,
+          "correct": 71,
+          "tokens": 334756,
+          "requests": 501,
+          "seconds": 547.65,
+          "reported_cost": 0.071112,
+          "listed_cost": 0.08
+        },
+        "designer": {
+          "sha256": "31b6d725d0782789525a7dab12e5164601494f684e4e6fa563df92c2c99b54b2",
+          "genome": "0378ca26cd9fe977",
+          "models": {
+            "ContractSpecialist": "gpt-5.4-nano",
+            "Coordinator": "gpt-5.4-nano",
+            "DepotSpecialist": "gpt-5.4-nano",
+            "IncidentSpecialist": "gpt-5.4-nano"
+          },
+          "trials": 80,
+          "correct": 60,
+          "tokens": 463645,
+          "requests": 616,
+          "seconds": 927.21,
+          "reported_cost": 0.121068,
+          "listed_cost": 0.141401
+        },
+        "matched": {
+          "trials": 80,
+          "correct": {
+            "c3": 71,
+            "designer": 60
+          }
+        }
+      }
+    },
+    "last_live": {
+      "status": "completed",
+      "date": "2026-11-30",
+      "model_configured": "gemini-3.5-flash-lite",
+      "provider": "gemini",
+      "project_tier": "Free tier as shown in Google AI Studio",
+      "suite": "meridian-review",
+      "task_sha256": "836c9a5303a58696e53184bb1b17a1d0c7154767d3a63ffe8d8b05653e4511b2",
+      "settings": {
+        "search_results": 10,
+        "max_steps": 40,
+        "max_execution_seconds": 240
+      },
+      "total_recorded_calls": 193,
+      "network_results": {
+        "designer": {
+          "trials": 12,
+          "correct": 11,
+          "unfinished": 0,
+          "calls": 103,
+          "tokens": 43952,
+          "telemetry_cost_usd": 0.020079,
+          "seconds": 397.17
+        },
+        "2cc4": {
+          "trials": 12,
+          "correct": 12,
+          "unfinished": 0,
+          "calls": 90,
+          "tokens": 44508,
+          "telemetry_cost_usd": 0.019895,
+          "seconds": 376.48
+        }
+      },
+      "paired_2cc4_wins": 1,
+      "paired_designer_wins": 0,
+      "paired_exact_sign_test_p": 1.0,
+      "token_change_pct": 1.27,
+      "source_note": "Models were pinned by ESP configuration. These rows predate the new capture of provider-reported model metadata.",
+      "cost_note": "Neuro-SAN telemetry uses list prices. These figures are comparison estimates, not billed amounts."
+    }
+  },
+  "validation": {
+    "collection": 1104,
+    "passed_across_groups_and_reruns": 1103,
+    "skipped_posix_only": 1,
+    "initial_failures_affected_by_mock_sdk_proxy": 2,
+    "unresolved_failures": 0,
+    "final_affected_module_passes": 200,
+    "web_tests": 93,
+    "coverage": {
+      "scope": "esp",
+      "statements": 6442,
+      "missed": 695,
+      "percent": 89.21,
+      "minimum_percent": 85
+    },
+    "ruff": "pass",
+    "markdown": "pass",
+    "hocon": [
+      "optimizer",
+      "evaluator"
+    ],
+    "remote_ci": "not run",
+    "container_build": "not run"
+  }
+}

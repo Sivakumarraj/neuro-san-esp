@@ -34,6 +34,7 @@ DAILY_429 = ("429 RESOURCE_EXHAUSTED: Quota exceeded for metric "
 
 # ---------------------------------------------------------------- rate limiter
 
+@pytest.mark.usefixtures("offline_sdk")
 def test_a_quota_error_is_raised_when_key_swaps_use_up_every_attempt(monkeypatch):
     """Each daily-cap swap spends an attempt. With six keys the last attempt
     ended on a swap and the call returned None, which LangChain turned into

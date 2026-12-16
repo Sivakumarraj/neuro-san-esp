@@ -5,6 +5,13 @@ testing under an evaluation budget. Neuro-SAN executes the networks. Studio
 shows their graphs and provides a chat interface. ESP records accuracy,
 tokens, latency and available cost information.
 
+## First review
+
+Start with the [private browser demo](REVIEWER.md). On Windows double-click
+**Start-ESP.cmd** and leave ESP search selected. The eight-way tie in the saved
+experiment shows why a predicted score alone cannot justify deployment.
+The next experiment should compare ESP with random search at equal cost on unseen tasks.
+
 ## Standalone website
 
 From the repository root, after following the [README](../README.md#quick-start)
@@ -15,8 +22,11 @@ ESP_WEB_REPLAY_ONLY=1 python apps/web/serve.py
 ```
 
 Open `http://localhost:7860`. The site shows the recorded Designer versus ESP
-comparison and the outcome and reply per question and repeat. The replay runs
-without a key. See the [deployment instructions](../deploy/huggingface/README.md)
+comparison with each question and repeat on one row. The checkbox filters to
+different outcomes or missing replies. The replay runs without a key.
+
+To keep a standalone copy, open the replay and save the complete page as HTML.
+The replay needs no external scripts or assets. See the [deployment instructions](../deploy/huggingface/README.md)
 for packaging the same read-only site on Hugging Face Spaces.
 
 For a private reviewer demo, install `.[openrouter]` to enable all four
@@ -33,16 +43,52 @@ From the same environment, run:
 make studio STUDIO_ARGS=--no-optimizer
 ```
 
-Open `http://localhost:4173`. Select the `h1_heldout_…` winner or
+On native Windows use the environment from the
+[PowerShell quick start](../README.md#windows-powershell-without-make).
+The manifest below disables the optimizer. The evaluator is still available
+and sending messages can use provider credit.
+
+```powershell
+& $python scripts/serve_studio.py --no-optimizer
+$env:AGENT_MANIFEST_FILE = (Resolve-Path registries/studio_manifest.hocon).Path
+$env:AGENT_TOOL_PATH = $PWD.Path
+& .\.venv\Scripts\nsflow.exe run
+```
+
+[The local verification](proofs/2026-12-13.md) checked the NSFlow home page,
+its API ping and all 15 Neuro-SAN connectivity responses. The separate health
+probe on port 8081 could not bind on Windows.
+
+Open `http://localhost:4173`. Select the `h1_heldout_2cc4` winner or
 `h2_heldout_designer` to inspect its network. These entries show the earlier
 held-out comparison with a promoted Researcher. The standalone replay shows
 the later C3 experiment, which also used a calculator. Follow the provider setup
 in the [README](../README.md#with-a-key) before sending a live message. Studio
 and the evaluator use the configured provider when they make model calls.
 
+## Rehearse a pause and restart without a key
+
+Use an empty output directory. For the first invocation, include the two-batch
+limit. The expected stop is `batch_limit`. Repeat with that limit removed to
+finish, then repeat again to confirm that all 24 chunks are skipped.
+The simulated dollar threshold applies to fictitious calls. Keep this output
+separate from live measurements.
+
+```bash
+export ESP_NO_DOTENV=1 ESP_PROVIDER=gemini ESP_PIN_MODELS=1
+export ESP_DEFAULT_MODEL=gemini-3.5-flash-lite ESP_MODEL_TIERS=gemini-3.5-flash-lite
+export ESP_SEARCH_RESULTS=10 ESP_MAX_EXECUTION_SECONDS=240
+python scripts/headtohead.py --tasks meridian-review --pair review --repeats 1 \
+  --chunk-size 1 --budget 0.20 --out runs/review-rehearsal --rehearse --max-batches 2
+python scripts/headtohead.py --tasks meridian-review --pair review --repeats 1 \
+  --chunk-size 1 --budget 0.20 --out runs/review-rehearsal --rehearse
+```
+
 ## Resume a free OpenRouter comparison
 
-Use the OpenRouter extra from the README and set `OPENROUTER_API_KEY` in your
+This example uses the legacy pair. Verify current free model availability,
+billing and fallback policy before using live mode. A local budget flag alone
+cannot guarantee a zero bill. Use the OpenRouter extra from the README and set `OPENROUTER_API_KEY` in your
 secret environment. The command below runs up to two batches per invocation,
 with one question per network in each batch. It requires the pinned `:free`
 model to be available in OpenRouter's catalog.
