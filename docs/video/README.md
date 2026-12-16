@@ -18,7 +18,7 @@ The rendered video is not committed. Render it with the steps below.
 | 0:47 | 01 The test world: 24 depots, 40 contracts, 60 incidents, 124 documents | [README](../../README.md#how-it-works) |
 | 0:58 | 02 The search: phases A to D and the seven operators | [DESIGN.md](../DESIGN.md), `esp/genome/mutations.py` |
 | 1:18 | 02 The surrogate: one Predictor per outcome; accuracy +0.63, token cost −0.53 | [DESIGN.md](../DESIGN.md), [FINDINGS.md](../FINDINGS.md) |
-| 1:33 | 03 Held out: 94.5% against 84.0%, 17 questions to 2, p = 0.0007 | [README](../../README.md#headline-result), `results/headtohead/paid-2026-10/` |
+| 1:33 | 03 Held out: 94.5% against 84.0%, 17 questions to 2, p = 0.0007 | [README](../../README.md#the-most-accurate-network), `results/headtohead/paid-2026-10/` |
 | 1:51 | 03 Replication with a model control: 90.0%, 77.5%, 75.0% | [README](../../README.md), `results/replication/fresh-2026-10/` |
 | 2:04 | 04 Cost: the router, the one-line rule, agreement of two runs, $3.73 | [README](../../README.md), [RESULTS.md](../RESULTS.md) |
 | 2:24 | 05 Production: the optimiser as an event-invoked service | [SERVING.md](../../SERVING.md), `compose.yaml` |

@@ -14,6 +14,7 @@ requires-python = ">=3.12"
 # in a commit that re-runs `make validate`, never on whatever day pip resolves.
 dependencies = [
     "neuro-san==0.7.5",
+    "langchain-core==1.6.5",
     # neuro-san lazily imports the provider driver, so a clean install had no
     # way to call Google at all: every model in `make probe` reported BROKEN
     # with "No fully-specified LLM found in llm_config", which reads as ten

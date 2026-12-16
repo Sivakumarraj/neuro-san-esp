@@ -1,0 +1,1090 @@
+{
+  "suite": "Meridian FRESH",
+  "revision": "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab",
+  "reader_sha256": "19378fc805e032ddfd562b43f70bad35b136722e23cb49aab59a354a52df8cc9",
+  "calls": 80,
+  "results": [
+    {
+      "task": "F01",
+      "question": "How many loading bays does Meridian Logistics depot D03 have? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "depot-D03.txt"
+      ],
+      "answer": "6",
+      "expected": "6",
+      "correct": true,
+      "inputs": 57,
+      "outputs": 2
+    },
+    {
+      "task": "F01",
+      "question": "How many loading bays does Meridian Logistics depot D03 have? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D03.txt"
+      ],
+      "answer": "6",
+      "expected": "6",
+      "correct": true,
+      "inputs": 32,
+      "outputs": 2
+    },
+    {
+      "task": "F02",
+      "question": "Which city is the depot that services contract C-2129 located in?",
+      "mode": "best",
+      "documents": [
+        "contract-C-2129.txt"
+      ],
+      "answer": "Kelvin, California",
+      "expected": "Cartwright",
+      "correct": false,
+      "inputs": 56,
+      "outputs": 5
+    },
+    {
+      "task": "F02",
+      "question": "Which city is the depot that services contract C-2129 located in?",
+      "mode": "linked",
+      "documents": [
+        "contract-C-2129.txt",
+        "depot-D06.txt"
+      ],
+      "answer": "Cartwright",
+      "expected": "Cartwright",
+      "correct": true,
+      "inputs": 24,
+      "outputs": 4
+    },
+    {
+      "task": "F03",
+      "question": "Incident INC-4433 affected a contract. Which city is the depot for that contract located in?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4433.txt"
+      ],
+      "answer": "san diego",
+      "expected": "Tadcaster",
+      "correct": false,
+      "inputs": 52,
+      "outputs": 6
+    },
+    {
+      "task": "F03",
+      "question": "Incident INC-4433 affected a contract. Which city is the depot for that contract located in?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4433.txt",
+        "contract-C-2133.txt",
+        "depot-D23.txt"
+      ],
+      "answer": "Tadcaster",
+      "expected": "Tadcaster",
+      "correct": true,
+      "inputs": 32,
+      "outputs": 4
+    },
+    {
+      "task": "F04",
+      "question": "Incidents INC-4429 and INC-4438 both ran late. Charging each at its own contract's late-delivery penalty rate, by how much does the larger penalty exceed the smaller? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4429.txt"
+      ],
+      "answer": "Incident INC-4429",
+      "expected": "21625",
+      "correct": false,
+      "inputs": 82,
+      "outputs": 7
+    },
+    {
+      "task": "F04",
+      "question": "Incidents INC-4429 and INC-4438 both ran late. Charging each at its own contract's late-delivery penalty rate, by how much does the larger penalty exceed the smaller? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4429.txt",
+        "contract-C-2129.txt",
+        "depot-D06.txt"
+      ],
+      "answer": "D06",
+      "expected": "21625",
+      "correct": false,
+      "inputs": 151,
+      "outputs": 3
+    },
+    {
+      "task": "F05",
+      "question": "Incidents INC-4410 and INC-4449 each affected a contract serviced by a depot. How many loading bays do those two depots have between them? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4410.txt"
+      ],
+      "answer": "0",
+      "expected": "24",
+      "correct": false,
+      "inputs": 72,
+      "outputs": 3
+    },
+    {
+      "task": "F05",
+      "question": "Incidents INC-4410 and INC-4449 each affected a contract serviced by a depot. How many loading bays do those two depots have between them? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4410.txt",
+        "contract-C-2110.txt",
+        "depot-D08.txt"
+      ],
+      "answer": "4",
+      "expected": "24",
+      "correct": false,
+      "inputs": 56,
+      "outputs": 2
+    },
+    {
+      "task": "F06",
+      "question": "Incidents INC-4439, INC-4409 and INC-4423 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4409.txt"
+      ],
+      "answer": "0",
+      "expected": "32",
+      "correct": false,
+      "inputs": 80,
+      "outputs": 3
+    },
+    {
+      "task": "F06",
+      "question": "Incidents INC-4439, INC-4409 and INC-4423 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4439.txt",
+        "contract-C-2139.txt",
+        "depot-D18.txt"
+      ],
+      "answer": "4",
+      "expected": "32",
+      "correct": false,
+      "inputs": 63,
+      "outputs": 2
+    },
+    {
+      "task": "F07",
+      "question": "How many Meridian Logistics contracts are serviced by depot D13? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "depot-D13.txt"
+      ],
+      "answer": "8",
+      "expected": "2",
+      "correct": false,
+      "inputs": 54,
+      "outputs": 2
+    },
+    {
+      "task": "F07",
+      "question": "How many Meridian Logistics contracts are serviced by depot D13? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D13.txt"
+      ],
+      "answer": "8",
+      "expected": "2",
+      "correct": false,
+      "inputs": 54,
+      "outputs": 2
+    },
+    {
+      "task": "F08",
+      "question": "What was the cause of incident INC-4457?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4457.txt"
+      ],
+      "answer": "C-2117",
+      "expected": "storm damage",
+      "correct": false,
+      "inputs": 41,
+      "outputs": 4
+    },
+    {
+      "task": "F08",
+      "question": "What was the cause of incident INC-4457?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4457.txt",
+        "contract-C-2117.txt",
+        "depot-D08.txt"
+      ],
+      "answer": "C-2117 Hours late: 30 Cause: storm damage Contract C-2117 Client: Redgate Textiles Service",
+      "expected": "storm damage",
+      "correct": true,
+      "inputs": 111,
+      "outputs": 24
+    },
+    {
+      "task": "F09",
+      "question": "Which city is the depot that services contract C-2119 located in?",
+      "mode": "best",
+      "documents": [
+        "contract-C-2119.txt"
+      ],
+      "answer": "Thornbury",
+      "expected": "Jarrow",
+      "correct": false,
+      "inputs": 58,
+      "outputs": 4
+    },
+    {
+      "task": "F09",
+      "question": "Which city is the depot that services contract C-2119 located in?",
+      "mode": "linked",
+      "documents": [
+        "contract-C-2119.txt",
+        "depot-D13.txt"
+      ],
+      "answer": "Jarrow",
+      "expected": "Jarrow",
+      "correct": true,
+      "inputs": 23,
+      "outputs": 3
+    },
+    {
+      "task": "F10",
+      "question": "Incident INC-4419 affected a contract. Which city is the depot for that contract located in?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4419.txt"
+      ],
+      "answer": "san diego",
+      "expected": "Jarrow",
+      "correct": false,
+      "inputs": 52,
+      "outputs": 6
+    },
+    {
+      "task": "F10",
+      "question": "Incident INC-4419 affected a contract. Which city is the depot for that contract located in?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4419.txt",
+        "contract-C-2119.txt",
+        "depot-D13.txt"
+      ],
+      "answer": "Jarrow",
+      "expected": "Jarrow",
+      "correct": true,
+      "inputs": 31,
+      "outputs": 3
+    },
+    {
+      "task": "F11",
+      "question": "Incidents INC-4453 and INC-4438 both ran late. Charging each at its own contract's late-delivery penalty rate, by how much does the larger penalty exceed the smaller? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4438.txt"
+      ],
+      "answer": "0",
+      "expected": "161250",
+      "correct": false,
+      "inputs": 79,
+      "outputs": 3
+    },
+    {
+      "task": "F11",
+      "question": "Incidents INC-4453 and INC-4438 both ran late. Charging each at its own contract's late-delivery penalty rate, by how much does the larger penalty exceed the smaller? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4453.txt",
+        "contract-C-2113.txt",
+        "depot-D04.txt"
+      ],
+      "answer": "1677000 Meridian Logistics depot D04",
+      "expected": "161250",
+      "correct": false,
+      "inputs": 149,
+      "outputs": 9
+    },
+    {
+      "task": "F12",
+      "question": "Incidents INC-4411 and INC-4409 each affected a contract serviced by a depot. How many years apart did those two depots open? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4409.txt"
+      ],
+      "answer": "3",
+      "expected": "9",
+      "correct": false,
+      "inputs": 71,
+      "outputs": 2
+    },
+    {
+      "task": "F12",
+      "question": "Incidents INC-4411 and INC-4409 each affected a contract serviced by a depot. How many years apart did those two depots open? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4411.txt",
+        "contract-C-2111.txt",
+        "depot-D13.txt"
+      ],
+      "answer": "3",
+      "expected": "9",
+      "correct": false,
+      "inputs": 142,
+      "outputs": 2
+    },
+    {
+      "task": "F13",
+      "question": "Incidents INC-4446, INC-4450 and INC-4438 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4438.txt"
+      ],
+      "answer": "0",
+      "expected": "40",
+      "correct": false,
+      "inputs": 79,
+      "outputs": 3
+    },
+    {
+      "task": "F13",
+      "question": "Incidents INC-4446, INC-4450 and INC-4438 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4446.txt",
+        "contract-C-2106.txt",
+        "depot-D19.txt"
+      ],
+      "answer": "4",
+      "expected": "40",
+      "correct": false,
+      "inputs": 62,
+      "outputs": 2
+    },
+    {
+      "task": "F14",
+      "question": "Adding up every incident on contracts serviced by depot D08, how many hours late is that in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2110.txt"
+      ],
+      "answer": "0",
+      "expected": "81",
+      "correct": false,
+      "inputs": 76,
+      "outputs": 3
+    },
+    {
+      "task": "F14",
+      "question": "Adding up every incident on contracts serviced by depot D08, how many hours late is that in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D08.txt"
+      ],
+      "answer": "0",
+      "expected": "81",
+      "correct": false,
+      "inputs": 64,
+      "outputs": 3
+    },
+    {
+      "task": "F15",
+      "question": "What goods are carried under contract C-2115?",
+      "mode": "best",
+      "documents": [
+        "contract-C-2115.txt"
+      ],
+      "answer": "Copperfield Print",
+      "expected": "textiles",
+      "correct": false,
+      "inputs": 52,
+      "outputs": 4
+    },
+    {
+      "task": "F15",
+      "question": "What goods are carried under contract C-2115?",
+      "mode": "linked",
+      "documents": [
+        "contract-C-2115.txt",
+        "depot-D06.txt"
+      ],
+      "answer": "textiles",
+      "expected": "textiles",
+      "correct": true,
+      "inputs": 20,
+      "outputs": 3
+    },
+    {
+      "task": "F16",
+      "question": "What goods were carried under the contract affected by incident INC-4453?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4453.txt"
+      ],
+      "answer": "C-2113",
+      "expected": "flat-pack furniture",
+      "correct": false,
+      "inputs": 45,
+      "outputs": 4
+    },
+    {
+      "task": "F16",
+      "question": "What goods were carried under the contract affected by incident INC-4453?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4453.txt",
+        "contract-C-2113.txt",
+        "depot-D04.txt"
+      ],
+      "answer": "flat-pack furniture",
+      "expected": "flat-pack furniture",
+      "correct": true,
+      "inputs": 27,
+      "outputs": 5
+    },
+    {
+      "task": "F17",
+      "question": "Incident INC-4445 affected a contract serviced by a depot. Who is that depot's manager?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4445.txt"
+      ],
+      "answer": "C-2105",
+      "expected": "R. Nakamura",
+      "correct": false,
+      "inputs": 55,
+      "outputs": 4
+    },
+    {
+      "task": "F17",
+      "question": "Incident INC-4445 affected a contract serviced by a depot. Who is that depot's manager?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4445.txt",
+        "contract-C-2105.txt",
+        "depot-D06.txt"
+      ],
+      "answer": "R. Nakamura",
+      "expected": "R. Nakamura",
+      "correct": true,
+      "inputs": 39,
+      "outputs": 7
+    },
+    {
+      "task": "F18",
+      "question": "Charging incidents INC-4410 and INC-4433 each at its own contract's late-delivery penalty rate, what is the total penalty owed for the two? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4410.txt"
+      ],
+      "answer": "INC-4410",
+      "expected": "78000",
+      "correct": false,
+      "inputs": 71,
+      "outputs": 4
+    },
+    {
+      "task": "F18",
+      "question": "Charging incidents INC-4410 and INC-4433 each at its own contract's late-delivery penalty rate, what is the total penalty owed for the two? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4410.txt",
+        "contract-C-2110.txt",
+        "depot-D08.txt"
+      ],
+      "answer": "D08",
+      "expected": "78000",
+      "correct": false,
+      "inputs": 143,
+      "outputs": 3
+    },
+    {
+      "task": "F19",
+      "question": "Incidents INC-4409 and INC-4439 each affected a contract serviced by a depot. How many loading bays do those two depots have between them? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4409.txt"
+      ],
+      "answer": "0",
+      "expected": "16",
+      "correct": false,
+      "inputs": 74,
+      "outputs": 3
+    },
+    {
+      "task": "F19",
+      "question": "Incidents INC-4409 and INC-4439 each affected a contract serviced by a depot. How many loading bays do those two depots have between them? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4409.txt",
+        "contract-C-2109.txt",
+        "depot-D17.txt"
+      ],
+      "answer": "3",
+      "expected": "16",
+      "correct": false,
+      "inputs": 57,
+      "outputs": 2
+    },
+    {
+      "task": "F20",
+      "question": "Incidents INC-4410, INC-4459 and INC-4456 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4410.txt"
+      ],
+      "answer": "0",
+      "expected": "32",
+      "correct": false,
+      "inputs": 78,
+      "outputs": 3
+    },
+    {
+      "task": "F20",
+      "question": "Incidents INC-4410, INC-4459 and INC-4456 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4410.txt",
+        "contract-C-2110.txt",
+        "depot-D08.txt"
+      ],
+      "answer": "3",
+      "expected": "32",
+      "correct": false,
+      "inputs": 62,
+      "outputs": 2
+    },
+    {
+      "task": "F21",
+      "question": "Charging every incident on contracts serviced by depot D19 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2100.txt"
+      ],
+      "answer": "\u00a3500",
+      "expected": "44500",
+      "correct": false,
+      "inputs": 84,
+      "outputs": 3
+    },
+    {
+      "task": "F21",
+      "question": "Charging every incident on contracts serviced by depot D19 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D19.txt"
+      ],
+      "answer": "a penalty of a maximum of ten years",
+      "expected": "44500",
+      "correct": false,
+      "inputs": 76,
+      "outputs": 12
+    },
+    {
+      "task": "F22",
+      "question": "What was the cause of incident INC-4406?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4406.txt"
+      ],
+      "answer": "mis-picked pallet",
+      "expected": "a mis-picked pallet",
+      "correct": true,
+      "inputs": 46,
+      "outputs": 6
+    },
+    {
+      "task": "F22",
+      "question": "What was the cause of incident INC-4406?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4406.txt",
+        "contract-C-2106.txt",
+        "depot-D19.txt"
+      ],
+      "answer": "A mis-picked pallet",
+      "expected": "a mis-picked pallet",
+      "correct": true,
+      "inputs": 113,
+      "outputs": 7
+    },
+    {
+      "task": "F23",
+      "question": "Who manages the depot that services contract C-2123?",
+      "mode": "best",
+      "documents": [
+        "contract-C-2123.txt"
+      ],
+      "answer": "Dunmore Packaging",
+      "expected": "R. Halvorsen",
+      "correct": false,
+      "inputs": 55,
+      "outputs": 4
+    },
+    {
+      "task": "F23",
+      "question": "Who manages the depot that services contract C-2123?",
+      "mode": "linked",
+      "documents": [
+        "contract-C-2123.txt",
+        "depot-D02.txt"
+      ],
+      "answer": "R. Halvorsen",
+      "expected": "R. Halvorsen",
+      "correct": true,
+      "inputs": 26,
+      "outputs": 7
+    },
+    {
+      "task": "F24",
+      "question": "Incident INC-4440 affected a contract. Which city is the depot for that contract located in?",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4440.txt"
+      ],
+      "answer": "san diego",
+      "expected": "Pickering",
+      "correct": false,
+      "inputs": 50,
+      "outputs": 6
+    },
+    {
+      "task": "F24",
+      "question": "Incident INC-4440 affected a contract. Which city is the depot for that contract located in?",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4440.txt",
+        "contract-C-2100.txt",
+        "depot-D19.txt"
+      ],
+      "answer": "Pickering",
+      "expected": "Pickering",
+      "correct": true,
+      "inputs": 31,
+      "outputs": 4
+    },
+    {
+      "task": "F25",
+      "question": "Charging incidents INC-4422 and INC-4400 each at its own contract's late-delivery penalty rate, what is the total penalty owed for the two? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4400.txt"
+      ],
+      "answer": "INC-4422",
+      "expected": "38750",
+      "correct": false,
+      "inputs": 71,
+      "outputs": 5
+    },
+    {
+      "task": "F25",
+      "question": "Charging incidents INC-4422 and INC-4400 each at its own contract's late-delivery penalty rate, what is the total penalty owed for the two? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4422.txt",
+        "contract-C-2122.txt",
+        "depot-D03.txt"
+      ],
+      "answer": "3000 per hour",
+      "expected": "38750",
+      "correct": false,
+      "inputs": 144,
+      "outputs": 5
+    },
+    {
+      "task": "F26",
+      "question": "Incidents INC-4449 and INC-4433 each affected a contract serviced by a depot. How many loading bays do those two depots have between them? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4433.txt"
+      ],
+      "answer": "0",
+      "expected": "18",
+      "correct": false,
+      "inputs": 74,
+      "outputs": 3
+    },
+    {
+      "task": "F26",
+      "question": "Incidents INC-4449 and INC-4433 each affected a contract serviced by a depot. How many loading bays do those two depots have between them? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4449.txt",
+        "contract-C-2109.txt",
+        "depot-D17.txt"
+      ],
+      "answer": "3",
+      "expected": "18",
+      "correct": false,
+      "inputs": 57,
+      "outputs": 2
+    },
+    {
+      "task": "F27",
+      "question": "Incidents INC-4439, INC-4421 and INC-4410 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "incident-INC-4410.txt"
+      ],
+      "answer": "0",
+      "expected": "28",
+      "correct": false,
+      "inputs": 78,
+      "outputs": 3
+    },
+    {
+      "task": "F27",
+      "question": "Incidents INC-4439, INC-4421 and INC-4410 each affected a contract serviced by a different depot. How many loading bays do those three depots have in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "incident-INC-4439.txt",
+        "contract-C-2139.txt",
+        "depot-D18.txt"
+      ],
+      "answer": "4",
+      "expected": "28",
+      "correct": false,
+      "inputs": 62,
+      "outputs": 2
+    },
+    {
+      "task": "F28",
+      "question": "How many incidents affected contracts serviced by depot D17? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2109.txt"
+      ],
+      "answer": "2",
+      "expected": "3",
+      "correct": false,
+      "inputs": 60,
+      "outputs": 2
+    },
+    {
+      "task": "F28",
+      "question": "How many incidents affected contracts serviced by depot D17? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D17.txt"
+      ],
+      "answer": "2",
+      "expected": "3",
+      "correct": false,
+      "inputs": 54,
+      "outputs": 2
+    },
+    {
+      "task": "F29",
+      "question": "How many incidents affected contracts serviced by depot D08? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2110.txt"
+      ],
+      "answer": "2",
+      "expected": "4",
+      "correct": false,
+      "inputs": 65,
+      "outputs": 2
+    },
+    {
+      "task": "F29",
+      "question": "How many incidents affected contracts serviced by depot D08? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D08.txt"
+      ],
+      "answer": "2",
+      "expected": "4",
+      "correct": false,
+      "inputs": 53,
+      "outputs": 2
+    },
+    {
+      "task": "F30",
+      "question": "Adding up every incident on contracts serviced by depot D01, how many hours late is that in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2116.txt"
+      ],
+      "answer": "1182000",
+      "expected": "102",
+      "correct": false,
+      "inputs": 72,
+      "outputs": 4
+    },
+    {
+      "task": "F30",
+      "question": "Adding up every incident on contracts serviced by depot D01, how many hours late is that in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D01.txt"
+      ],
+      "answer": "6",
+      "expected": "102",
+      "correct": false,
+      "inputs": 67,
+      "outputs": 2
+    },
+    {
+      "task": "F31",
+      "question": "How many incidents affected contracts serviced by depot D13? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2111.txt"
+      ],
+      "answer": "2",
+      "expected": "4",
+      "correct": false,
+      "inputs": 61,
+      "outputs": 2
+    },
+    {
+      "task": "F31",
+      "question": "How many incidents affected contracts serviced by depot D13? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D13.txt"
+      ],
+      "answer": "2",
+      "expected": "4",
+      "correct": false,
+      "inputs": 53,
+      "outputs": 2
+    },
+    {
+      "task": "F32",
+      "question": "How many incidents affected contracts serviced by depot D02? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2123.txt"
+      ],
+      "answer": "3",
+      "expected": "2",
+      "correct": false,
+      "inputs": 61,
+      "outputs": 2
+    },
+    {
+      "task": "F32",
+      "question": "How many incidents affected contracts serviced by depot D02? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D02.txt"
+      ],
+      "answer": "2",
+      "expected": "2",
+      "correct": true,
+      "inputs": 56,
+      "outputs": 2
+    },
+    {
+      "task": "F33",
+      "question": "What is the combined annual value of every contract serviced by depot D06? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2105.txt"
+      ],
+      "answer": "1039000",
+      "expected": "6975000",
+      "correct": false,
+      "inputs": 64,
+      "outputs": 4
+    },
+    {
+      "task": "F33",
+      "question": "What is the combined annual value of every contract serviced by depot D06? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D06.txt"
+      ],
+      "answer": "0",
+      "expected": "6975000",
+      "correct": false,
+      "inputs": 59,
+      "outputs": 3
+    },
+    {
+      "task": "F34",
+      "question": "How many Meridian Logistics contracts are serviced by depot D01? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "depot-D01.txt"
+      ],
+      "answer": "6",
+      "expected": "3",
+      "correct": false,
+      "inputs": 57,
+      "outputs": 2
+    },
+    {
+      "task": "F34",
+      "question": "How many Meridian Logistics contracts are serviced by depot D01? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D01.txt"
+      ],
+      "answer": "6",
+      "expected": "3",
+      "correct": false,
+      "inputs": 57,
+      "outputs": 2
+    },
+    {
+      "task": "F35",
+      "question": "How many Meridian Logistics contracts are serviced by depot D17? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "depot-D17.txt"
+      ],
+      "answer": "12",
+      "expected": "2",
+      "correct": false,
+      "inputs": 55,
+      "outputs": 2
+    },
+    {
+      "task": "F35",
+      "question": "How many Meridian Logistics contracts are serviced by depot D17? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D17.txt"
+      ],
+      "answer": "12",
+      "expected": "2",
+      "correct": false,
+      "inputs": 55,
+      "outputs": 2
+    },
+    {
+      "task": "F36",
+      "question": "What is the combined annual value of every contract serviced by depot D17? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2109.txt"
+      ],
+      "answer": "1669000",
+      "expected": "4326000",
+      "correct": false,
+      "inputs": 64,
+      "outputs": 4
+    },
+    {
+      "task": "F36",
+      "question": "What is the combined annual value of every contract serviced by depot D17? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D17.txt"
+      ],
+      "answer": "12",
+      "expected": "4326000",
+      "correct": false,
+      "inputs": 58,
+      "outputs": 2
+    },
+    {
+      "task": "F37",
+      "question": "Charging every incident on contracts serviced by depot D06 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2105.txt"
+      ],
+      "answer": "\u00a3100",
+      "expected": "292500",
+      "correct": false,
+      "inputs": 81,
+      "outputs": 3
+    },
+    {
+      "task": "F37",
+      "question": "Charging every incident on contracts serviced by depot D06 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D06.txt"
+      ],
+      "answer": "a penalty of a maximum of ten years",
+      "expected": "292500",
+      "correct": false,
+      "inputs": 76,
+      "outputs": 12
+    },
+    {
+      "task": "F38",
+      "question": "Adding up every incident on contracts serviced by depot D17, how many hours late is that in total? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2109.txt"
+      ],
+      "answer": "0",
+      "expected": "53",
+      "correct": false,
+      "inputs": 71,
+      "outputs": 3
+    },
+    {
+      "task": "F38",
+      "question": "Adding up every incident on contracts serviced by depot D17, how many hours late is that in total? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D17.txt"
+      ],
+      "answer": "0",
+      "expected": "53",
+      "correct": false,
+      "inputs": 65,
+      "outputs": 3
+    },
+    {
+      "task": "F39",
+      "question": "Charging every incident on contracts serviced by depot D13 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2111.txt"
+      ],
+      "answer": "\u00a320",
+      "expected": "57625",
+      "correct": false,
+      "inputs": 82,
+      "outputs": 3
+    },
+    {
+      "task": "F39",
+      "question": "Charging every incident on contracts serviced by depot D13 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D13.txt"
+      ],
+      "answer": "a penalty of a maximum of ten years",
+      "expected": "57625",
+      "correct": false,
+      "inputs": 74,
+      "outputs": 12
+    },
+    {
+      "task": "F40",
+      "question": "Charging every incident on contracts serviced by depot D08 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "best",
+      "documents": [
+        "contract-C-2110.txt"
+      ],
+      "answer": "\u00a3500",
+      "expected": "154750",
+      "correct": false,
+      "inputs": 86,
+      "outputs": 3
+    },
+    {
+      "task": "F40",
+      "question": "Charging every incident on contracts serviced by depot D08 at its own contract's late-delivery penalty rate, what is the total penalty owed? Answer with the number only.",
+      "mode": "linked",
+      "documents": [
+        "depot-D08.txt"
+      ],
+      "answer": "a penalty of a maximum of ten years",
+      "expected": "154750",
+      "correct": false,
+      "inputs": 74,
+      "outputs": 12
+    }
+  ]
+}

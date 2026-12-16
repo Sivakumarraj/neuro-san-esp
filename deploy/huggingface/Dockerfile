@@ -9,6 +9,7 @@ WORKDIR /app
 COPY requirements.lock pyproject.toml README.md ./
 COPY esp ./esp
 COPY apps ./apps
+COPY scripts/offline_search.py ./scripts/
 COPY registries ./registries
 COPY results ./results
 COPY tests/fixtures ./tests/fixtures
@@ -21,6 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AGENT_TOOL_PATH=/app \
     ESP_STATE=/app/state \
     PORT=7860 \
+    ESP_WEB_HOST=0.0.0.0 \
     ESP_WEB_REPLAY_ONLY=1 \
     ESP_WEB_SPEND_FILE=/app/state/web_spend.json \
     ESP_WEB_TRUST_PROXY=true

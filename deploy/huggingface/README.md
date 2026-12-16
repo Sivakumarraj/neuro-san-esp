@@ -61,6 +61,11 @@ In live mode the playground checks recognized benchmark questions against record
 
 ### Reviewer keys
 
+Reviewer mode also supports a bounded offline search using the bundled
+`scripts/offline_search.py` and `tests/fixtures/cache`. The optional local reader
+appears only when the pinned weights are mounted. Keep this service private.
+The server receives provider keys and the operator is part of the trust boundary.
+
 For a private bring-your-own-key demo, set `ESP_WEB_REPLAY_ONLY=0`,
 `ESP_WEB_BYOK=1` and a strong `ESP_WEB_TOKEN` as a deployment secret. Serve the demo over
 HTTPS and share the access token with invited reviewers. They can select Gemini,

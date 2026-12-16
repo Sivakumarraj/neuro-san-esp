@@ -723,8 +723,9 @@ judge-plus question carries the words "not stated", so a reply that repeated the
 scored right on all 25 unanswerable ones. A measurement now uses `esp.eval.tasks.grade`: a
 numeric answer is right only if it is the one number the reply states, apart from numbers
 the question gives; sentences of the question are removed first; an abstention that states
-a number has not abstained. All 272 committed replies are re-graded by a test, and every
-verdict is unchanged (`tests/test_grade.py`).
+a number has not abstained. The regression test re-grades the original 272 committed replies
+and all 34 local reader trials from December. Each verdict must match its recorded value
+(`tests/test_grade.py`).
 
 **The pool benchmark's interval measured the luck of one pool.** It was a bootstrap over the
 replicates of a single pool. The replicates vary, but which networks the pool holds, and

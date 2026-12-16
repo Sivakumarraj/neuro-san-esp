@@ -1,5 +1,8 @@
 # Serving the optimiser
 
+For the private interactive browser app, follow the [reviewer guide](docs/REVIEWER.md).
+The Windows launcher opens the page without scheduling any optimizer jobs.
+
 The optimiser is an **event-invoked** agent network: there is no user on the
 other end and no request to answer. neuro-san fires it on a schedule, it spends
 what the day's provider budget allows, writes down where it got to, and stops.
@@ -157,7 +160,7 @@ mistake active jobs for interrupted ones and split daily limits.
 | `ESP_STATE` | Location of `jobs.sqlite3`. The CLI defaults to the repository's state directory. |
 | `ESP_WEB_SPEND_FILE` | Overrides the daily counter file. If only this path is set, the database goes beside it. |
 | `ESP_WEB_TOKEN` | Shared bearer token for live actions and report lookup. Require it on private deployments. |
-| `ESP_WEB_HOST` | Set to `127.0.0.1` for local use. Defaults to all interfaces for container compatibility. |
+| `ESP_WEB_HOST` | Defaults to loopback. The reviewer image explicitly binds all container interfaces. Keep the host port private. |
 
 The CLI defaults to `web_spend.json` inside the state directory. An embedded
 `build_app()` with neither state setting keeps jobs in memory. Replay and

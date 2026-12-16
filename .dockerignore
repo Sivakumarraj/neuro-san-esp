@@ -12,6 +12,12 @@ build
 # run history. Ignoring it made that build fail with '"/results": not found'.
 # Never send a key to the build daemon, and never let a future COPY bake one in.
 .env
+.env.txt
 .env.*
 !.env.example
 state
+runs
+.coverage
+.coverage.*
+
+.esp-python-path

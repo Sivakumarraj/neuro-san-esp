@@ -69,7 +69,8 @@ def test_a_poisoned_record_already_on_disk_is_not_loaded(tmp_path):
     (tmp_path / f"{digest}.json").write_text(json.dumps({
         "genome_hash": digest, "accuracy": 0.0, "seconds": 3.0,
         "tokens": 0, "cost": 0.0, "agents": len(genome.reachable()),
-        "depth": genome.depth(), "results": [], "genome": genome.canonical(),
+        "depth": genome.depth(), "genome": genome.canonical(),
+        "results": [{"task_id": "T01", "correct": False}],
     }), encoding="utf-8")
 
     assert measurements.load(tmp_path) == []
@@ -83,7 +84,8 @@ def test_a_real_measurement_is_still_loaded(tmp_path):
     (tmp_path / f"{digest}.json").write_text(json.dumps({
         "genome_hash": digest, "accuracy": 0.8235, "seconds": 400.0,
         "tokens": 316_074, "cost": 0.0, "agents": len(genome.reachable()),
-        "depth": genome.depth(), "results": [], "genome": genome.canonical(),
+        "depth": genome.depth(), "genome": genome.canonical(),
+        "results": [{"task_id": f"T{i:02}", "correct": i <= 14} for i in range(1, 18)],
     }), encoding="utf-8")
 
     found = measurements.load(tmp_path)

@@ -496,6 +496,15 @@ class Question(BaseModel):
     question: str = Field(max_length=MAX_QUESTION_CHARS)
 
 
+class SearchRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+
+class LocalQuestion(Question):
+    model_config = {"extra": "forbid"}
+    width: Literal[1, 3, "linked"] = 1
+
+
 class ReviewerQuestion(Question):
     provider: Literal["gemini", "openai", "anthropic", "openrouter"]
     network: Literal["designer", "2cc4"]
@@ -806,6 +815,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_request, exc):
+        if reviewer_keys:
+            return JSONResponse({"error": "Check the required fields and selected mode."}, 422)
         # FastAPI's own 422 echoes every input back; name the fields instead.
         fields = sorted({".".join(str(part) for part in error.get("loc", ())[1:]) or "body"
                          for error in exc.errors()})
@@ -842,14 +853,61 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
         @app.get("/api/reviewer-example")
         def reviewer_example():
-            return {"question": display_question(SHOWCASE[0])}
+            from importlib.util import find_spec
+
+            from apps.web.local_model import available
+
+            drivers = {"gemini": "google_genai", "openai": "openai", "anthropic": "anthropic",
+                       "openrouter": "openrouter"}
+            providers = {p: model for p, (_, model) in byok.PROVIDERS.items()
+                         if find_spec("langchain_" + drivers[p]) is not None}
+            return {"question": TASKS[0].question, "examples": [t.question for t in TASKS],
+                    "local": available(), "providers": providers}
+
+        @app.post("/api/search")
+        def reviewer_search(payload: SearchRequest, request: Request):
+            if not reviewer_slot.acquire(blocking=False):
+                return JSONResponse({"error": "Another review is in progress."}, 429)
+            try:
+                with _budget_lock:
+                    if _over_client_limit(client_key(request)):
+                        return JSONResponse({"error": "Hourly request limit reached."}, 429)
+                return byok.search()
+            except Exception:
+                return JSONResponse({"error": "Search failed. Check the installation."}, 503)
+            finally:
+                reviewer_slot.release()
+
+        @app.post("/api/local")
+        def local_review(payload: LocalQuestion, request: Request):
+            question = payload.question.strip()
+            if not question:
+                return JSONResponse({"error": "Enter a question."}, 400)
+            if not reviewer_slot.acquire(blocking=False):
+                return JSONResponse({"error": "Another reviewer is running a question."}, 429)
+            try:
+                with _budget_lock:
+                    if _over_client_limit(client_key(request)):
+                        return JSONResponse({"error": "Hourly request limit reached."}, 429)
+                return byok.local_answer(question, payload.width)
+            except byok.MissingRecord:
+                return JSONResponse({"error": "No matching Meridian record. Check the ID."}, 400)
+            except Exception:
+                return JSONResponse({"error": "Local reader failed. Check the model files."}, 503)
+            finally:
+                reviewer_slot.release()
 
         @app.post("/ask")
         def reviewer_ask(payload: ReviewerQuestion, request: Request):
             key = payload.key.get_secret_value().strip()
             key_name, _ = byok.PROVIDERS[payload.provider]
             question = payload.question.strip()
-            if not question or key_problem(key, key_name):
+            if (
+                not question
+                or key in question
+                or key_problem(key, key_name)
+                or byok.mismatched_key(payload.provider, key)
+            ):
                 return JSONResponse({"error": "Check the question and selected provider key."}, 400)
             if not reviewer_slot.acquire(blocking=False):
                 return JSONResponse({"error": "Another reviewer is running a question."}, 429)
@@ -1170,7 +1228,7 @@ def main() -> int:
     # Reservations and the job writer require a single process. Ignore
     # WEB_CONCURRENCY so this entry point cannot split those limits.
     uvicorn.run(build_app(replay_only=replay_only, reviewer_keys=reviewer_keys),
-                host=os.environ.get("ESP_WEB_HOST", "0.0.0.0"), port=port, log_level="info",
+                host=os.environ.get("ESP_WEB_HOST") or "127.0.0.1", port=port, log_level="info",
                 proxy_headers=False, workers=1)
     return 0
 

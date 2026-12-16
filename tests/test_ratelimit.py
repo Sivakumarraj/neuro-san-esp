@@ -10,7 +10,7 @@ the project.
 from __future__ import annotations
 
 import asyncio
-import time
+from unittest.mock import Mock
 
 import pytest
 
@@ -45,16 +45,20 @@ def test_the_next_caller_is_told_how_long_to_wait():
     assert 0 < wait <= 60.1
 
 
-def test_the_window_slides_rather_than_resetting():
+def test_the_window_slides_rather_than_resetting(monkeypatch):
     """A fixed window would let 2*rpm calls land either side of a boundary,
     which is exactly the burst the provider counts as an overage."""
+    clock = Mock()
+    monkeypatch.setattr(ratelimit, "time", clock)
+    clock.monotonic.side_effect = [0, 10, 15, 60, 60]
     bucket = ratelimit.Bucket(rpm=2)
-    bucket._try_take()
-    time.sleep(0.05)
-    bucket._try_take()
-    first_wait = bucket._try_take()
-    # The oldest call is 0.05s older, so the wait is correspondingly shorter.
-    assert first_wait < 60.0
+    assert bucket._try_take() == 0
+    assert bucket._try_take() == 0
+    # Wait for the oldest call plus the 50 ms safety margin.
+    assert bucket._try_take() == pytest.approx(45.05)
+    assert bucket._try_take() == 0
+    # At 60 seconds only the first slot has expired.
+    assert bucket._try_take() == pytest.approx(10.05)
 
 
 def test_buckets_are_per_model():

@@ -5,6 +5,13 @@ testing under an evaluation budget. Neuro-SAN executes the networks. Studio
 shows their graphs and provides a chat interface. ESP records accuracy,
 tokens, latency and available cost information.
 
+## First review
+
+Start with the [private browser demo](REVIEWER.md). On Windows double-click
+**Start-ESP.cmd** and leave ESP search selected. The eight-way tie in the saved
+experiment shows why a predicted score alone cannot justify deployment.
+The next experiment should compare ESP with random search at equal cost on unseen tasks.
+
 ## Standalone website
 
 From the repository root, after following the [README](../README.md#quick-start)

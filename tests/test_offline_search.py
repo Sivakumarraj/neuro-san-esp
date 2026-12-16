@@ -43,6 +43,8 @@ def test_it_runs_with_no_local_measurements_at_all(tmp_path):
     finished = run(tmp_path / "never-used")
     assert finished.returncode == 0, finished.stderr
     assert "Phase C" in finished.stdout
+    assert "0 model calls" in finished.stdout
+    assert "would take about" not in finished.stdout
 
 
 def test_the_fallback_is_announced_rather_than_silent(tmp_path):

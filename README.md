@@ -28,9 +28,51 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Gemini pilot · 16 December 2026
+
+**2cc4 used 15.2% fewer reported tokens across 40 matched questions.**
+It answered one more question correctly. Both networks used the same configured
+Gemini model and retrieval width on a synthetic logistics benchmark.
+
+| Network | Correct | Tokens | Model calls | Total seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Designer | 23/40 | 150,239 | 368 | 1,803.69 |
+| ESP candidate 2cc4 | 24/40 | 127,405 | 309 | 1,521.22 |
+
+2cc4 used fewer tokens on 29 of 40 pairs. Only token use passed the adjusted
+paired sign test across four metrics (p = 0.026). The FRESH subset alone
+did not replicate that result. Accuracy and speed improvements remain uncertain.
+Four responses timed out and 27 were pending when quota ran out. Totals exclude
+failed attempts and unpaired answers. This pilot compares two networks.
+It cannot establish that evolutionary search beats other selection methods.
+
+[One-page PDF](output/pdf/ESP-Interim-Evidence.pdf) ·
+[Methods and raw answers](docs/GEMINI-PILOT.md) ·
+[Recompute statistics offline](docs/GEMINI-PILOT.md#offline-analysis)
+
+## Open the private reviewer
+
+On Windows, double-click **Start-ESP.cmd** and press **Start** for a key-free ESP search.
+A clean setup needs Python 3.12 with the Windows launcher and internet for the first install.
+The browser also offers one-question runs using a personal provider key or an optional local model.
+Read the [setup and evidence guide](docs/REVIEWER.md) before using a paid provider.
+
+The 13 December local reader made 34 real Neuro-SAN calls. It passed 2/17 questions with
+one document and 1/17 with three. This single-agent baseline is weak. The
+[full responses](results/verification/2026-12-13-reader.json) include the incorrect answers.
+
+On 15 December, **Follow record links** answered 11/17 of the same questions
+correctly using a single local reader. The rules were developed on this set.
+All six arithmetic and aggregation questions failed. [Reproduce the three modes](docs/RESULTS.md#linked-local-reader).
+
+For a controlled offline comparison, run `python -m scripts.budget_replay` from the
+repository root. [The replay protocol](docs/REVIEWER.md#fixed-model-budget-replay)
+charges every search method for eight starting labels and one additional choice.
+All three methods tied on this split. It provides no evidence of evaluation savings.
+
 ## Local verification on 13 December 2026
 
-The Windows run exercised search, replay and Studio without a provider key.
+The earlier Windows run exercised search, replay and Studio without a provider key.
 [Verification notes](docs/proofs/2026-12-13.md) and
 [the result record](results/verification/2026-12-13.json) separate the latest
 checks from paid experiments. The newest recorded live comparison remains

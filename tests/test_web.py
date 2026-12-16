@@ -1101,3 +1101,14 @@ def test_replay_compares_the_same_trials_and_never_invents_missing_answers():
     assert 'id="differences"' in source
     assert "71/80" in source and "60/80" in source
     assert "<script" not in source and "https://" not in source
+
+
+def test_cli_defaults_to_private_loopback(monkeypatch):
+    import uvicorn
+
+    monkeypatch.delenv("ESP_WEB_HOST", raising=False)
+    monkeypatch.setenv("ESP_WEB_REPLAY_ONLY", "1")
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
+    assert serve.main() == 0
+    assert seen["host"] == "127.0.0.1"

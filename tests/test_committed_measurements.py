@@ -9,7 +9,7 @@ README, a second in its findings document, and a third in its artifacts.
 
 So: every score in the summary must be recomputable from the detail, every
 genome must rebuild to the hash it was filed under, and the whole population
-must have been measured on one model. Those are the three assumptions every
+must share a default model. Those are the three assumptions every
 published number here rests on.
 """
 
@@ -71,13 +71,11 @@ def test_every_measured_candidate_can_be_rebuilt(digest):
     assert Genome.from_canonical(entry["genome"]).genome_hash() == digest
 
 
-def test_the_whole_population_was_measured_on_one_model():
-    """The model is part of the genome hash precisely so that fitnesses are not
-    compared across models. A mixed population would make the results table a
-    comparison of providers wearing the clothes of a comparison of topologies."""
+def test_the_population_shares_a_default_model():
+    """Individual agents can override the default through reassign_model."""
     models = {Genome.from_canonical(entry["genome"]).default_model
               for entry in cached().values()}
-    assert len(models) == 1, f"measured on more than one model: {sorted(models)}"
+    assert len(models) == 1, f"multiple default models: {sorted(models)}"
 
 
 def test_every_candidate_faced_the_same_task_set():
@@ -219,3 +217,32 @@ def test_unreadable_cache_entries_are_stepped_over(tmp_path):
     (tmp_path / good.name).write_text(good.read_text(encoding="utf-8"),
                                       encoding="utf-8")
     assert len(measurements.load(tmp_path)) == 1
+
+
+def test_training_rejects_incompatible_protocols_and_deduplicates(tmp_path):
+    paths = sorted(measurements.FIXTURE_CACHE.glob("*.json"))
+    first, second = [json.loads(p.read_text(encoding="utf-8")) for p in paths[:2]]
+    first.update(input_digest="a" * 64, settings={"search_results": 3})
+    second.update(input_digest="b" * 64, settings={"search_results": 10})
+    for name in ("one", "copy"):
+        (tmp_path / f"{name}.json").write_text(json.dumps(first), encoding="utf-8")
+    assert len(measurements.load(tmp_path)) == 1
+    (tmp_path / "other.json").write_text(json.dumps(second), encoding="utf-8")
+    with pytest.raises(ValueError, match="incompatible"):
+        measurements.load(tmp_path)
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "empty", "accuracy", "missing_grade"])
+def test_inconsistent_task_evidence_is_skipped(tmp_path, fault):
+    entry = json.loads(next(CACHE.glob("*.json")).read_text(encoding="utf-8"))
+    rows = entry["results"]
+    if fault == "duplicate":
+        rows[-1]["task_id"] = rows[0]["task_id"]
+    elif fault == "empty":
+        rows.clear()
+    elif fault == "accuracy":
+        entry["accuracy"] = 0.0
+    else:
+        del rows[0]["correct"]
+    (tmp_path / "invalid.json").write_text(json.dumps(entry), encoding="utf-8")
+    assert measurements.load(tmp_path) == []

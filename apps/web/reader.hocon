@@ -1,0 +1,15 @@
+{
+    "llm_config": {
+        "class": "apps.web.local_chat.MeridianT5",
+        "model_name": "google/flan-t5-small"
+    },
+    "max_steps": 4,
+    "max_execution_seconds": 60,
+    "tools": [
+        {
+            "name": "MeridianReader",
+            "function": {"description": "Answer from a supplied Meridian document."},
+            "instructions": "Read the retrieved context and give the shortest supported answer."
+        }
+    ]
+}
