@@ -47,9 +47,9 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -61,12 +61,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The newest finished run that saved a cache. A run that stopped at the key
-          # check saved nothing, so older runs are tried until one has the artifact.
-          for run_id in $(gh run list --workflow experiment.yml --limit 20 \
-              --json databaseId,status --jq '.[] | select(.status == "completed") | .databaseId'); do
+          # A cache belongs to the same repository, workflow and source revision.
+          for run_id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow experiment.yml \
+              --event workflow_dispatch --commit "$GITHUB_SHA" --status completed --limit 20 \
+              --json databaseId --jq '.[].databaseId'); do
             if gh run download "$run_id" --name experiment-state --dir state-restore 2>/dev/null; then
-              tar -xzf state-restore/experiment-state.tgz
+              python - <<'PY'
+          import tarfile
+          from pathlib import PurePosixPath
+
+          roots = ((".esp-cache",), ("results", "experiment"))
+          with tarfile.open("state-restore/experiment-state.tgz", "r:gz") as archive:
+              members = archive.getmembers()
+              for member in members:
+                  parts = PurePosixPath(member.name).parts
+                  if (not any(parts[:len(root)] == root for root in roots)
+                      or ".." in parts or not (member.isdir() or member.isfile())):
+                      raise SystemExit("Experiment archive contains an unexpected member")
+              archive.extractall(members=members, filter="data")
+          PY
               echo "Restored the measurements saved by run $run_id"
               exit 0
             fi
@@ -93,7 +106,7 @@ jobs:
           mkdir -p .esp-cache results/experiment
           tar -czf experiment-state.tgz .esp-cache results/experiment
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: always()
         with:
           name: experiment-state
