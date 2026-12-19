@@ -586,7 +586,8 @@ def test_the_pages_script_parses(client):
         pytest.skip("node is not installed")
     script = client.get("/").text.split("<script>")[1].split("</script>")[0]
     done = subprocess.run([node, "-e", "new Function(require('fs').readFileSync(0,'utf8'))"],
-                          input=script, capture_output=True, text=True, timeout=30)
+                          input=script, capture_output=True, text=True, encoding="utf-8",
+                          timeout=30)
     assert done.returncode == 0, done.stderr
 
 
