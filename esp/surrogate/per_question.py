@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingClassifier
+from threadpoolctl import threadpool_limits
 
 from esp.eval.pricing import fitness_dollars
 from esp.eval.tasks import Task
@@ -120,7 +121,10 @@ class QuestionPredictor:
             model = HistGradientBoostingClassifier(
                 max_iter=self.max_iter, max_depth=3, learning_rate=0.08,
                 random_state=self.seed + member)
-            model.fit(xs, ys)
+            # Tiny bootstrap fits: avoid threaded binning workers racing over
+            # Python warning filters. Restore the caller's OpenMP setting.
+            with threadpool_limits(limits=1, user_api="openmp"):
+                model.fit(xs, ys)
             self._accuracy.append(model)
             cost = GradientBoostingRegressor(n_estimators=30, max_depth=2,
                                              random_state=self.seed + member)

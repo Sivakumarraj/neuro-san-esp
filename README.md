@@ -35,7 +35,7 @@ It answered one more question correctly. Both networks used the same configured
 Gemini model and retrieval width on a synthetic logistics benchmark.
 
 | Network | Correct | Tokens | Model calls | Total seconds |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --: | --: | --: | --: |
 | Designer | 23/40 | 150,239 | 368 | 1,803.69 |
 | ESP candidate 2cc4 | 24/40 | 127,405 | 309 | 1,521.22 |
 

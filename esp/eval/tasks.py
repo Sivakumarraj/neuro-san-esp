@@ -148,6 +148,12 @@ def grade(task: Task, reply: str) -> bool:
         if term and re.search(rf"\b(?:not|isn't|wasn't|never)\s+(?:the |a |an )?"
                               rf"{re.escape(term)}(?![\w-])", left):
             return False
+        if term and re.search(
+            rf"\b(?:except|anything but|not equal to|other than)\s+{re.escape(term)}(?![\w-])"
+            rf"|(?<![\w-]){re.escape(term)}\s+(?:is |was )?(?:incorrect|wrong|false|not correct)\b",
+            left,
+        ):
+            return False
     if not score(options, left):
         return False
     wanted = {normalise(o) for o in options if _NUMERIC.fullmatch(normalise(o))}

@@ -31,19 +31,33 @@ unattempted. Missingness may favor easier questions.
 
 ## Resume locally
 
-From the project root, only after confirming billing remains disabled and free
-quota is available, run the following in PowerShell. The command sends benchmark
-questions to Google. It reuses this checkout's private checkpoints, skips recorded
-execution limits and starts from scratch on a clean checkout.
+The original 83 responses leave 31 gaps across 57 questions and two networks.
+The extra report.json file is a summary. The offline command verifies that
+the archive matches this count and reports outstanding v2 responses.
 
 ```powershell
 $py = Get-Content .esp-python-path
-& $py scripts/gemini_pairs.py --free-tier-confirmed
+& $py scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31
 ```
 
-Omit the flag for an offline summary of local checkpoints. The flag records
-operator intent and cannot inspect billing. Keep the protocol and code fixed
-when resuming. The frozen record above stays unchanged.
+Only run the next command with billing disabled and free quota available for
+gemini-3.5-flash-lite. It prompts for the key without saving it and sends
+benchmark questions to Google. The script cannot check account billing.
+
+```powershell
+& $py scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31 --free-tier-confirmed --prompt-key --retry-limits 2
+```
+
+Rerun the offline command to check progress. The original gap count stays
+31. The remaining count drops as v2 checkpoints are written. Resume with
+the same live command after quota resets. Each invocation attempts each
+eligible gap once. A checkpoint gets at most two extra attempts after
+time or step limits. Two consecutive limits stop the invocation. Inspect
+persistent failures before changing the protocol.
+
+Keep the code and archive fixed. V2 validates genome, corpus and grading
+source. Without --only-missing-v1 the runner targets a full v2 evaluation.
+Use --legacy alone for the archived summary. Keep v1 and v2 scores separate.
 
 ## Offline analysis
 
