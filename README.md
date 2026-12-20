@@ -28,6 +28,15 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Failure-directed repair · offline experiment
+
+On 80 archived Fresh replies from 2cc4, a two-step search for output checks
+raised the correct count from 72 to 76. Enabling all supported checks reached
+79. A separate capped archive search found no advantage for failure-guided
+genome selection. Run `make repair-benchmark` without a provider key.
+
+[Methods, evidence limits and replay instructions](docs/FAILURE-DIRECTED-EVOLUTION.md)
+
 ## Gemini pilot · 16 December 2026
 
 **2cc4 used 15.2% fewer reported tokens across 40 matched questions.**
