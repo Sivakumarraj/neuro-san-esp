@@ -246,6 +246,16 @@ def stats() -> dict:
 
 
 _stats_lock = threading.Lock()
+ATTEMPT_CAP = int(os.environ.get("ESP_ATTEMPT_CAP", "0"))
+
+
+def reserve_attempt() -> None:
+    """Count before dispatch, including failed attempts and ESP retries."""
+    with _stats_lock:
+        if ATTEMPT_CAP and _stats["calls"] >= ATTEMPT_CAP:
+            _stats["attempt_blocked"] = 1
+            raise RuntimeError("ESP attempt budget exhausted")
+        _stats["calls"] += 1
 
 
 def _count(name: str, by: float = 1) -> None:
@@ -436,8 +446,8 @@ def paced(original, bucket_name, decide, is_async: bool, rpm: int, before=None):
                 # Async all the way down: neither the pacing wait nor the
                 # backoff may block the event loop the agents run on.
                 await bucket_for(bucket_name(self), rpm).acquire_async()
+                reserve_attempt()
                 try:
-                    _count("calls")
                     return await original(self, *args, **kwargs)
                 except Exception as exc:
                     last = exc
@@ -454,8 +464,8 @@ def paced(original, bucket_name, decide, is_async: bool, rpm: int, before=None):
                 if before is not None:
                     before(self)
                 bucket_for(bucket_name(self), rpm).acquire()
+                reserve_attempt()
                 try:
-                    _count("calls")
                     return original(self, *args, **kwargs)
                 except Exception as exc:
                     last = exc

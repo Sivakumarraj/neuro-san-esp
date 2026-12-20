@@ -505,9 +505,19 @@ class LocalQuestion(Question):
     width: Literal[1, 3, "linked"] = 1
 
 
-class ReviewerQuestion(Question):
+class ProgressRequest(SearchRequest):
+    progress_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class CandidateQuestion(Question):
+    progress_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    attempt_limit: int = Field(default=12, ge=1, le=12, strict=True)
+    model_config = {"extra": "forbid"}
+    network: str = Field(pattern=r"^(designer|2cc4|[0-9a-f]{16})$")
+
+
+class ReviewerQuestion(CandidateQuestion):
     provider: Literal["gemini", "openai", "anthropic", "openrouter"]
-    network: Literal["designer", "2cc4"]
     key: SecretStr = Field(min_length=20, max_length=512)
 
 
@@ -862,7 +872,10 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
             providers = {p: model for p, (_, model) in byok.PROVIDERS.items()
                          if find_spec("langchain_" + drivers[p]) is not None}
             return {"question": TASKS[0].question, "examples": [t.question for t in TASKS],
-                    "local": available(), "providers": providers}
+                    "local": available(), "providers": providers, "qwen": byok.qwen_available()}
+
+        # Private, bounded registry. A browser supplies IDs only, never executable tools.
+        proposals = {}
 
         @app.post("/api/search")
         def reviewer_search(payload: SearchRequest, request: Request):
@@ -872,7 +885,17 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                 with _budget_lock:
                     if _over_client_limit(client_key(request)):
                         return JSONResponse({"error": "Hourly request limit reached."}, 429)
-                return byok.search()
+                data = byok.search()
+                fresh = {}
+                for item in data.get("examples", []):
+                    for label, field in (("genome", "snapshot"), ("parent", "baseline")):
+                        if label in item:
+                            snapshot = item.pop(field)
+                            byok.source_for(item[label], snapshot)
+                            fresh[item[label]] = snapshot
+                proposals.clear()
+                proposals.update(fresh)
+                return data
             except Exception:
                 return JSONResponse({"error": "Search failed. Check the installation."}, 503)
             finally:
@@ -897,6 +920,18 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
             finally:
                 reviewer_slot.release()
 
+        @app.post("/api/progress")
+        def progress(payload: ProgressRequest):
+            return {"trace": byok.progress(payload.progress_id)}
+
+        @app.post("/api/candidate")
+        def local_candidate(payload: CandidateQuestion, request: Request):
+            if not byok.qwen_available():
+                return JSONResponse({"error": "Local Qwen unavailable."}, 503)
+            if not payload.question.strip():
+                return JSONResponse({"error": "Enter a question."}, 400)
+            return execute(payload, request, "qwen", "")
+
         @app.post("/ask")
         def reviewer_ask(payload: ReviewerQuestion, request: Request):
             key = payload.key.get_secret_value().strip()
@@ -909,28 +944,50 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                 or byok.mismatched_key(payload.provider, key)
             ):
                 return JSONResponse({"error": "Check the question and selected provider key."}, 400)
+            return execute(payload, request, payload.provider, key)
+
+        def execute(payload, request, provider, key):
+            question = payload.question.strip()
             if not reviewer_slot.acquire(blocking=False):
                 return JSONResponse({"error": "Another reviewer is running a question."}, 429)
             try:
+                snapshot = proposals.get(payload.network)
+                if snapshot is None and payload.network not in ("designer", "2cc4"):
+                    return JSONResponse({"error": "Unknown network. Run search again."}, 422)
                 with _budget_lock:
                     _roll_day()
                     if _asked["count"] >= MAX_QUESTIONS or _over_client_limit(client_key(request)):
                         return JSONResponse({"error": "This demo reached its request limit."}, 429)
                     if not _reserve_question():
                         return JSONResponse({"error": "Spend counter unavailable"}, 503)
-                result = byok.ask(payload.provider, key, payload.network, question)
+                options = {"snapshot": snapshot} if snapshot is not None else {}
+                if payload.progress_id:
+                    options["progress_id"] = payload.progress_id
+                if payload.attempt_limit != 12:
+                    options["limit"] = payload.attempt_limit
+                result = byok.ask(provider, key, payload.network, question, **options)
             finally:
                 reviewer_slot.release()
             status = result.get("status")
+            if status == "attempt_limit":
+                return JSONResponse(
+                    {"error": "ESP attempt limit reached. No answer was graded.",
+                     "attempts": result["attempts"], "trace": result.get("trace", [])}, 429)
             if status == "quota":
                 return JSONResponse({"error": "The provider's daily quota is exhausted."}, 429)
             if status == "timeout":
                 return JSONResponse({"error": "The network took too long to answer."}, 504)
             if status == "provider_error":
                 return JSONResponse(
-                    {"error": "The provider failed. Check your key and model access."},
+                    {"error": "Run failed. Check attempt limit, model access and configuration.",
+                     "attempts": result.get("attempts"), "trace": result.get("trace", [])},
                     502,
                 )
+            if snapshot is not None and (
+                result.get("network") != payload.network
+                or result.get("source_hash") != payload.network
+            ):
+                return JSONResponse({"error": "Worker network identity mismatch."}, 502)
             return result
 
         return app

@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from esp.eval import measurements
 from esp.eval.runner import CACHE_DIR as DEFAULT_CACHE_DIR
-from esp.genome.mutations import InvalidMutant, mutate
+from esp.genome.mutations import OPERATORS, InvalidMutant, mutate
 from esp.surrogate.outcomes import Outcome, OutcomeSurrogate
 from esp.surrogate.predictor import MIN_SAMPLES
 
@@ -75,6 +75,8 @@ def main() -> int:
                         help="directory of cached evaluations "
                              "(default: the live .esp-cache)")
     parser.add_argument("--summary", action="store_true", help="append one machine-readable row")
+    parser.add_argument("--reviewer", action="store_true",
+                        help="one model, structural mutations only, include replay snapshots")
     args = parser.parse_args()
 
     cache_dir = Path(args.cache) if args.cache else DEFAULT_CACHE_DIR
@@ -147,6 +149,11 @@ def main() -> int:
                   f"but no null was measured for it, so it is kept and its "
                   f"part of the ranking is suspect.")
     surrogate.fit(genomes, outcomes, gated=gated)
+    operators = None
+    if args.reviewer:
+        from apps.web.byok import structural
+        operators = [op for op in OPERATORS if op != "reassign_model"]
+        genomes = [structural(g) for g in genomes]
 
     print(f"\nPhase C -- evolving {args.pool} candidates against it")
     rng = random.Random(args.seed)
@@ -158,6 +165,7 @@ def main() -> int:
     # which "discovers" a network it was trained on. The measured champion was
     # filling four of the five places in the printed top five.
     known = {genome.genome_hash() for genome in genomes}
+    parents = {}
     seen: set[str] = set()
 
     candidates, rejected, repeats, already = [], 0, 0, 0
@@ -169,7 +177,10 @@ def main() -> int:
         attempts += 1
         parent = rng.choice(genomes)
         try:
-            child, operator = mutate(parent, rng)
+            child, operator = (mutate(parent, rng, operators) if operators
+                               else mutate(parent, rng))
+            if args.reviewer:
+                child = structural(child)
         except InvalidMutant:
             # Discarded, never repaired: a repaired mutant is a different mutant
             # than the operator produced.
@@ -182,6 +193,8 @@ def main() -> int:
         if digest in seen:
             repeats += 1
             continue
+        if args.reviewer:
+            parents[digest] = parent
         seen.add(digest)
         candidates.append((child, operator))
 
@@ -259,6 +272,9 @@ def main() -> int:
             "model_calls": 0, "null_trials": args.null_trials,
             "examples": [
                 {"genome": g.genome_hash(), "mutation": op, "agents": len(g.reachable()),
+                 **({"snapshot": g.canonical(),
+                     "parent": parents[g.genome_hash()].genome_hash(),
+                     "baseline": parents[g.genome_hash()].canonical()} if args.reviewer else {}),
                  "prediction": round(float(value), 4) if surrogate.ranks() else None}
                 for (g, op), value in ranked[:args.top]
             ],

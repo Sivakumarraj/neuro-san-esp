@@ -28,6 +28,22 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Run a generated network locally · 20 December 2026
+
+On Windows with Python 3.12, open **Start-Local-ESP.cmd**, select **Search and compare**
+and press **Start**. The first launch installs packages and downloads a 491 MB Qwen checkpoint.
+No API key is needed. [Linux, macOS and Windows instructions](docs/REVIEWER.md#local-network-comparison)
+cover the local environment and the optional cloud path.
+
+The private reviewer searches, executes a parent and its proposed change through Neuro-SAN,
+shows agent paths and exports the proposal as HOCON. Both configurations and grades are in
+the downloadable JSON. To inspect a different design, run **ESP search**, then **Local networks**.
+
+**The current evidence does not establish an optimization advantage.** Five of 188 structural
+proposals tied for first. The first and its parent both missed the depot manager question.
+On a separate loading-bay question, only a uniformly sampled proposal answered correctly.
+[See the runs and limitations](docs/RESULTS.md#local-network-checks).
+
 ## Failure-directed repair · offline experiment
 
 On 80 archived Fresh replies from 2cc4, a two-step search for output checks
@@ -44,7 +60,7 @@ It answered one more question correctly. Both networks used the same configured
 Gemini model and retrieval width on a synthetic logistics benchmark.
 
 | Network | Correct | Tokens | Model calls | Total seconds |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --- | --- | --- | --- |
 | Designer | 23/40 | 150,239 | 368 | 1,803.69 |
 | ESP candidate 2cc4 | 24/40 | 127,405 | 309 | 1,521.22 |
 

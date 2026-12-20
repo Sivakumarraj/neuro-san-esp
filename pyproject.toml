@@ -51,6 +51,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+qwen = ["llama-cpp-python==0.3.38"]
 # neuro-san ships an OpenRouter policy but lazily imports its driver, so the
 # package is only needed by somebody actually running on OpenRouter. Declared
 # rather than left to the lazy install, because a dependency nobody declared is
