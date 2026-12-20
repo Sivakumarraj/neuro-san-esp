@@ -28,6 +28,18 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Local release candidate
+
+Start with the [offline reviewer and release gates](docs/RELEASE-CRITERIA.md).
+Open [the recorded demo](site/index.html) locally or run
+`python -m scripts.esp_cli demo` from the checkout. No key is needed.
+
+The [114-answer audit](docs/ANSWER-AUDIT.md) preserves every original
+verdict. Retrospective review credited 34/40 fresh answers for each network.
+The [five-method pilot](docs/THREE-WAY.md) has three simulated seeds.
+Guided and unguided evolution tied in all three. Real search superiority
+remains unproven. The following historical results use older protocols.
+
 ## Gemini pilot · 16 December 2026
 
 **2cc4 used 15.2% fewer reported tokens across 40 matched questions.**

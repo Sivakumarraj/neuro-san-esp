@@ -30,6 +30,7 @@ dependencies = [
     "langchain-anthropic==1.7.3",
     "scikit-learn==1.9.1",
     "threadpoolctl==3.7.0",
+    "tornado==6.6.1",
     # Imported directly by the surrogate's rank correlation, so declared
     # directly. It arrives anyway as a hard requirement of scikit-learn, which
     # is exactly the reasoning that left reportlab and the Google driver
