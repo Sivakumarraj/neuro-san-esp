@@ -1,0 +1,88 @@
+{
+  "archive": {
+    "cohort": "complete",
+    "designer_correct": 13,
+    "excluded": [
+      "T03",
+      "T06",
+      "T07",
+      "T08"
+    ],
+    "networks": 12,
+    "reservation": 240000,
+    "seeds": 20,
+    "slots": 4,
+    "summary": {
+      "failure": {
+        "held_out_attempts": 260,
+        "held_out_correct": 260,
+        "mean_tokens_per_search": 694128.7,
+        "regressions": 0,
+        "unanswered": 0
+      },
+      "random": {
+        "held_out_attempts": 260,
+        "held_out_correct": 260,
+        "mean_tokens_per_search": 701671.1,
+        "regressions": 0,
+        "unanswered": 0
+      },
+      "uniform": {
+        "held_out_attempts": 260,
+        "held_out_correct": 260,
+        "mean_tokens_per_search": 694128.7,
+        "regressions": 0,
+        "unanswered": 0
+      }
+    },
+    "tasks": 13,
+    "token_cap": 960000
+  },
+  "sensitivity": {
+    "cohort": "designer_answered",
+    "designer_correct": 14,
+    "excluded": [
+      "T08"
+    ],
+    "networks": 12,
+    "reservation": 240000,
+    "seeds": 20,
+    "slots": 4,
+    "summary": {
+      "failure": {
+        "held_out_attempts": 320,
+        "held_out_correct": 266,
+        "mean_tokens_per_search": 666715.2,
+        "regressions": 14,
+        "unanswered": 14
+      },
+      "random": {
+        "held_out_attempts": 320,
+        "held_out_correct": 274,
+        "mean_tokens_per_search": 701671.1,
+        "regressions": 6,
+        "unanswered": 6
+      },
+      "uniform": {
+        "held_out_attempts": 320,
+        "held_out_correct": 266,
+        "mean_tokens_per_search": 668165.6,
+        "regressions": 14,
+        "unanswered": 14
+      }
+    },
+    "tasks": 16,
+    "token_cap": 960000
+  },
+  "counterfactual": {
+    "checked": 62,
+    "failed": [],
+    "kinds": {
+      "depot": 28,
+      "difference": 14,
+      "pair": 20
+    },
+    "worlds": 3
+  },
+  "new_network_calls": 0
+}

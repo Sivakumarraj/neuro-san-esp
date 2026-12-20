@@ -53,7 +53,7 @@ it as retrospective replay. Neither the repeats nor the 20 random orderings
 are independent new test questions.
 
 | Network | Original | Random mean | Guided | Always on |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --- | --- | --- | --- |
 | Designer | 60/80 | 67.60/80 | 72/80 | 76/80 |
 | 2cc4 | 72/80 | 74.55/80 | 76/80 | 79/80 |
 
@@ -65,7 +65,7 @@ corrected every multi-incident penalty answer, with one other error left for
 policies within each row.
 
 | Archived inputs | Judge tokens | Fresh tokens |
-| --- | ---: | ---: |
+| --- | --- | --- |
 | Designer | 1,030,623 | 461,857 |
 | 2cc4 | 650,027 | 267,369 |
 
@@ -130,7 +130,7 @@ wrong training answers. Test grades never select a candidate. Each seed
 contributes one held-out prediction per eligible task across the five folds.
 
 | Cohort | Starting score | Failure | Uniform | Random |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --- | --- | --- | --- |
 | Complete cases | 13/13 | 260/260 | 260/260 | 260/260 |
 | Designer answered | 14/16 | 266/320 | 266/320 | 274/320 |
 

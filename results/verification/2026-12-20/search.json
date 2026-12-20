@@ -1,0 +1,50 @@
+{
+  "seed": 20260821,
+  "samples": 12,
+  "candidates": 188,
+  "ranked": true,
+  "excluded": [
+    "tokens"
+  ],
+  "tied": 5,
+  "model_calls": 0,
+  "null_trials": 12,
+  "examples": [
+    {
+      "genome": "4b24e8ebf466e46c",
+      "mutation": "toggle_search",
+      "agents": 5,
+      "parent": "cd06778520823bc3",
+      "prediction": 0.8375
+    },
+    {
+      "genome": "29f13a608d34150a",
+      "mutation": "add_agent",
+      "agents": 5,
+      "parent": "459ac1a66d925b0c",
+      "prediction": 0.8375
+    },
+    {
+      "genome": "7cea68859c9572e1",
+      "mutation": "toggle_search",
+      "agents": 5,
+      "parent": "cd06778520823bc3",
+      "prediction": 0.8375
+    },
+    {
+      "genome": "f6e884df97495fa7",
+      "mutation": "toggle_search",
+      "agents": 5,
+      "parent": "cd06778520823bc3",
+      "prediction": 0.8375
+    },
+    {
+      "genome": "484c536c85fc7cec",
+      "mutation": "toggle_search",
+      "agents": 5,
+      "parent": "cd06778520823bc3",
+      "prediction": 0.8375
+    }
+  ],
+  "seconds": 8.76
+}

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Import name -> distribution name, which differ often enough to matter.
 DISTRIBUTION = {
+    "llama_cpp": "llama-cpp-python",
     "langchain_core": "langchain-core",
     "sklearn": "scikit-learn",
     "PIL": "pillow",
