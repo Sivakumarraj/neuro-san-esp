@@ -29,35 +29,18 @@ Designer timed out on T06, 2cc4 on T08 and both on F21. Transient failures on
 T06 and F17 succeeded on retry. Quota stopped 2cc4 on F27. F28–F40 were
 unattempted. Missingness may favor easier questions.
 
-## Resume locally
+## Completed recovery
 
-The original 83 responses leave 31 gaps across 57 questions and two networks.
-The extra report.json file is a summary. The offline command verifies that
-the archive matches this count and reports outstanding v2 responses.
+The local v1 archive has 83 successful responses. All 31 gaps were recovered
+in v2. The frozen December archive is read-only. Do not use this runner for
+new trials. See the [114-response review](ANSWER-AUDIT.md) for the two
+protocols and [new benchmark](THREE-WAY.md) for prospective tests.
 
-```powershell
-$py = Get-Content .esp-python-path
-& $py scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31
-```
-
-Only run the next command with billing disabled and free quota available for
-gemini-3.5-flash-lite. It prompts for the key without saving it and sends
-benchmark questions to Google. The script cannot check account billing.
+Only on a machine holding the private checkpoints, check completion offline.
 
 ```powershell
-& $py scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31 --free-tier-confirmed --prompt-key --retry-limits 2
+python scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31
 ```
-
-Rerun the offline command to check progress. The original gap count stays
-31. The remaining count drops as v2 checkpoints are written. Resume with
-the same live command after quota resets. Each invocation attempts each
-eligible gap once. A checkpoint gets at most two extra attempts after
-time or step limits. Two consecutive limits stop the invocation. Inspect
-persistent failures before changing the protocol.
-
-Keep the code and archive fixed. V2 validates genome, corpus and grading
-source. Without --only-missing-v1 the runner targets a full v2 evaluation.
-Use --legacy alone for the archived summary. Keep v1 and v2 scores separate.
 
 ## Offline analysis
 

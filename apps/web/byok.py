@@ -166,7 +166,8 @@ def run(provider: str, key: str, network: str, question: str, *,
         genome = conversational(retarget(source, model, model))
     expected = graded(question)
     trial = Task("review", question, expected.answer if expected else "", 1)
-    result = run_suite(str(write_network(genome).resolve()), [trial], workers=1, answer_limit=None)
+    result = run_suite(str(write_network(genome).resolve()), [trial], workers=1,
+                       answer_limit=None, **({"benchmark": True} if candidate else {}))
     item = result.results[0]
     if item.status == "quota_exhausted":
         return {"status": "quota"}
@@ -181,6 +182,9 @@ def run(provider: str, key: str, network: str, question: str, *,
             if marker in message:
                 return {"status": "provider_error", "reason": reason}
         return {"status": "provider_error", "reason": "invalid_usage_or_answer"}
+    if candidate:
+        from esp.eval.tasks import benchmark_grade
+        grade = benchmark_grade
     return {
         "answer": item.answer.replace(key, "[redacted]"),
         "genome_hash": genome.genome_hash(),

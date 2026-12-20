@@ -23,7 +23,14 @@ from esp.eval.failover import is_daily_quota_error
 from esp.eval.ratelimit import ACCOUNT_WORDS
 from esp.eval.ratelimit import install as install_rate_limit
 from esp.eval.ratelimit import install_others as install_other_rate_limits
-from esp.eval.tasks import TASKS, Task, grade
+from esp.eval.tasks import (
+    BENCHMARK_PROTOCOL,
+    TASKS,
+    Task,
+    benchmark_grade,
+    benchmark_question,
+    grade,
+)
 from esp.genome.definition import Genome
 
 CACHE_DIR = Path(os.environ.get("ESP_CACHE", ".esp-cache"))
@@ -339,23 +346,27 @@ class SuiteRun:
 
 def run_suite(hocon_path: str, tasks: list[Task], workers: int = MAX_WORKERS,
               answer_limit: int | None = 400,
-              on_result: Callable[[TaskResult], None] | None = None) -> SuiteRun:
+              on_result: Callable[[TaskResult], None] | None = None, *,
+              benchmark: bool = False) -> SuiteRun:
     """Put every task to one network, in parallel, and classify what came back.
 
     `hocon_path` is any neuro-san network: a file path, or a name in the
     manifest. `answer_limit` trims stored answers -- the cache keeps 400
     characters, a report keeps them whole. `on_result` is called as each task
     finishes, in completion order, so a caller can show progress; the returned
-    results are always in task order.
+    results are always in task order. Benchmark mode pairs the single-answer
+    prompt with whole-reply matching. Free-form measurement retains legacy grading.
     """
     def run_one(task: Task) -> tuple[TaskResult, dict]:
         try:
-            answer, accounting, seconds = _ask(hocon_path, task.question)
+            question = benchmark_question(task.question) if benchmark else task.question
+            answer, accounting, seconds = _ask(hocon_path, question)
             kept = answer if answer_limit is None else answer[:answer_limit]
             # neuro-san reports a blown cap as the reply, and "Recursion limit
             # of 40" contains the answer to every question whose answer is 40.
             # A reply that is an agent failure is never graded as an answer.
-            correct = grade(task, answer) and not never_answered(answer)
+            grader = benchmark_grade if benchmark else grade
+            correct = grader(task, answer) and not never_answered(answer)
             status = "quota_exhausted" if daily_quota_exhausted(answer) else "attempted"
             return TaskResult(task.task_id, task.hops, correct,
                               round(seconds, 2), kept, status=status,
@@ -590,7 +601,8 @@ def _input_digest(tasks: list[Task]) -> str:
 
     from esp.eval import corpus_tool
 
-    inputs = {"protocol": 2, "tasks": [asdict(t) for t in tasks],
+    inputs = {"protocol": BENCHMARK_PROTOCOL, "tasks": [asdict(t) for t in tasks],
+              "prompt": benchmark_question(""),
               "documents": corpus_tool._DOCS, "settings": run_settings()}
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
@@ -622,7 +634,7 @@ def evaluate(genome: Genome, tasks: list[Task] | None = None,
             return evaluation
 
     hocon_path = str(write_network(genome))
-    run = run_suite(hocon_path, tasks)
+    run = run_suite(hocon_path, tasks, benchmark=True)
     results = run.results
 
     evaluation = Evaluation(

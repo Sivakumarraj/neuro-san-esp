@@ -1,70 +1,102 @@
 # Three-way Gemini search pilot
 
-Run from the repository root. The plan, status and simulation use no credentials.
-The simulation uses synthetic performance and a separate checkpoint directory.
+This pilot asks whether predictor guidance improves held-out performance
+under the same number of network evaluations. Designer and solo are fixed
+references. The simulation exercises the pipeline on synthetic outcomes.
+It provides no evidence about real model quality.
+
+## Offline rehearsal
+
+Run from the repository root. The default plan, status, simulation and
+analysis never request credentials. The measured gates fit many small
+models, so each seed can take several minutes.
 
 ```powershell
 $py = Get-Content .esp-python-path
 $env:ESP_NO_DOTENV = "1"
 & $py -m scripts.three_way
-& $py -m scripts.three_way --simulate --seed 42
 & $py -m scripts.three_way --status --seed 42
+foreach ($seed in 42,43,44) {
+    & $py -m scripts.three_way --simulate --seed $seed
+}
+& $py -m scripts.pilot_analysis --simulate --seeds 42 43 44 --output docs/pilot-simulation.json
 ```
+
+Status inspects live checkpoints only. Analysis reads completed reports
+and checks the mode, seed, grading version and checksums. Omit
+`--simulate` from analysis to read completed Gemini reports offline.
+Select seeds in advance and include failed or incomplete runs in any
+account of the experiment. The analysis refuses missing reports.
 
 ## Live execution
 
-First check that the earlier Gemini recovery is complete if following the
-pilot sequence. Those answers are excluded from this experiment.
-
-```powershell
-& $py scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31
-```
-
-Confirm that the project is on the free tier with billing disabled and that
-Gemini 3.5 Flash-Lite is available. The runner cannot inspect Google billing.
-Use a private terminal and enter one API key at the hidden prompt.
+Use a billing-disabled free-tier project after checking model availability.
+The runner cannot verify billing. In a private terminal, enter a key only
+at the hidden prompt. Each seed incurs its own usage.
 
 ```powershell
 & $py -m scripts.three_way --seed 42 --live --free-tier-confirmed
 ```
 
-The runner stops on a quota or worker error. Check the error and resume with
-the same command after resolving it. Keep the checkout, environment and seed
-fixed. Avoid simultaneous runs. Every completed network and question pair
-is checkpointed. An interrupted in-flight request may need to be repeated.
-Changing seeds starts a separate experiment with a separate quota cost.
+The default cumulative thresholds per seed are `--max-attempts 320`,
+`--max-calls 3000` and `--max-tokens 4000000`. Choose positive limits
+before starting. Every attempted network and task pair consumes an
+attempt, including interruptions. Before another request starts the
+runner checks reported calls and tokens from successful responses.
+One request can cross either threshold. Provider retries and failures
+may consume unreported usage. These thresholds cannot guarantee a
+billing cap.
+
+On failure the runner stops. Inspect the last attempt file, resolve
+the issue, and repeat the command with the same checkout, environment,
+limits and seed. A hard interruption may require repeating a request.
+Exhausting a threshold blocks further attempts for that run. Files live
+under `runs/three-way-v2/{simulation,gemini}/{seed}/`. The manifest
+binds the code, corpus, tasks, grading protocol, model, limits and starts.
+Checksums detect accidental edits. Keep this directory private because
+it contains model answers. Historical trials are excluded.
 
 ## Protocol
 
-- Start all arms from eight common networks. Pin the model and retrieval width
-  to gemini-3.5-flash-lite and ten documents. Use the benchmark answer style.
-- Evaluate each candidate on S01 through S10. Each arm adds four networks.
-- Random search takes an unmeasured sample from a newly generated pool each
-  round. Selection ignores observed scores.
-- Unguided evolution takes the first viable new mutation. Guided evolution
-  ranks candidates using the existing surrogate and measured quality gates.
-  Both generate up to twelve proposals from the highest-fitness parents in
-  order. If the predictor cannot rank, guided selection uses the first
-  candidate and records a fallback.
-- Choose each arm's highest search fitness, breaking ties by earliest
-  evaluation. Only then score winners on J001 through J020. Fitness uses
-  the existing accuracy, token and agent penalties. Compare scores within
-  each split. The splits contain different numbers of questions.
-- Count identical network and question pairs once across arms. The budget
-  matches network evaluations, not provider requests or token use.
-  There are at most 260 distinct successful responses. Provider retries
-  and failures can cost additional requests.
+1. Pin every network to Gemini 3.5 Flash-Lite, retrieval width ten and
+   the answer-only benchmark. Score all eight starts, including Designer
+   and solo, on S01 through S10.
+2. Each arm adds one new network per round for four rounds. Random search
+   draws from a fresh bred pool independently of fitness. Both evolutionary
+   arms propose up to twelve valid mutations in descending parent fitness
+   order. Unguided evolution chooses the first. Guided evolution uses
+   measured cross-validation and permutation gates, then chooses the
+   highest predicted fitness. If ranking is unavailable it takes the first
+   and records a fallback. Tied ranks choose the earliest proposal.
+3. Each arm freezes its highest search fitness winner, breaking ties
+   by earliest measurement. Evaluate the three winners and two fixed
+   controls on J001 through J020. Each task pair reverses network order
+   and the first position rotates between pairs. Identical genome and
+   task pairs reuse a single response across arms within a seed.
+4. Each search sees twelve networks and 120 search answers. The maximum
+   is 200 unique search responses plus 100 held-out responses. Actual
+   provider calls and token usage vary by network. Fitness subtracts
+   0.06 times the split token count divided by 300,000 (ratio capped at
+   one) and 0.02 times reachable agents divided by nine from accuracy.
+   Compare values within a split because split sizes differ.
 
-## Reading the results
+## Reading the reports
 
-The live report is in `runs/three-way-v1/gemini/42/report.json`.
-Each arm lists evaluated genome hashes, its winner, and held-out metrics.
-Positive guided fitness differences favor the predictor. Positive token
-differences indicate greater consumption. Model call totals count reported
-successful requests and exclude unmeasured failures. See failures.log for
-interruptions and choice files for individual decisions and gated objectives.
-Simulation files live under `runs/three-way-v1/simulation/42/`.
+`report.json` lists measured search outcomes, candidate hashes, training
+history, gates, predictions, selected indices, winners, held-out answers
+scored as booleans, usage and failure counts. The paired analysis uses
+one guided minus comparator difference per seed. Positive accuracy and
+fitness differences favor guidance. Positive token and model call
+differences indicate more consumption. The same questions recur across
+seeds, and identical finalists necessarily tie. The primary fitness comparison
+uses an exact two-sided sign test across seeds, dropping ties. Holm
+adjustment covers all four comparisons. The unadjusted 95% exact interval
+estimates win probability conditional on a decisive seed. All ties give
+no interval. These diagnostics assume independent draws of search seeds
+on a fixed question set. The synthetic example cannot establish a live
+advantage or generalization to new domains.
 
-A single seed tests feasibility. Reusing a common observed response for
-identical winners makes their scores identical by design. A tie or fallback
-is evidence to report. Do not claim general superiority from this pilot.
+Sensitivity rescales both penalties together to zero, half and double.
+It counts changes to the winner within each observed search history and
+rescores the original held-out finalists. It does not replay alternative
+searches or infer held-out scores for unjudged networks.

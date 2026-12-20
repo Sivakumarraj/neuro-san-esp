@@ -35,6 +35,8 @@ env:
 
 jobs:
   leg:
+    # Separate repository opt-in from the presence of a provider secret.
+    if: vars.ESP_ENABLE_PAID_EXPERIMENT == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:

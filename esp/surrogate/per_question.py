@@ -136,7 +136,7 @@ class QuestionPredictor:
     def accuracy(self, genomes: list[Genome], tasks: list[Task]) -> tuple[np.ndarray, np.ndarray]:
         """Predicted accuracy on `tasks` for each genome: (mean, spread)."""
         if not self.trained:
-            flat = np.full(len(genomes), self._constant or 0.5)
+            flat = np.full(len(genomes), 0.5 if self._constant is None else self._constant)
             return flat, np.zeros(len(genomes))
         qs = np.vstack([question_features(t) for t in tasks])
         nets = np.vstack([features(g) for g in genomes])

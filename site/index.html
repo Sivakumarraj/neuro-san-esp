@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore a historical Gemini pilot comparing two Neuro-SAN agent networks across 40 matched logistics questions. Replay the recorded answers offline.">
+<title>ESP · Neuro-SAN network comparison</title>
+<link rel="stylesheet" href="style.css">
+<script src="record.js" defer></script>
+<script src="demo.js" defer></script>
+</head>
+<body>
+<header><div class="wrap row">
+<a class="brand row" href="#top"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="6" d="M2 7h30M2 17h22M2 27h30"/></svg>ESP <span>Neuro-SAN</span></a>
+<nav class="row"><a href="#replay">Replay</a><a href="#evidence">Evidence</a><a href="#method">Architecture</a><a href="#setup">Reproduce</a></nav>
+</div></header>
+<main id="top" class="wrap">
+<section class="hero grid">
+<div>
+<div class="label">Historical Gemini pilot &nbsp; / &nbsp; 16 Dec 2026</div>
+<h1>One researcher.<br><em>15.2% fewer<br>tokens.</em></h1>
+<p>ESP searches for agent networks worth testing. On 40 matched questions, candidate 2cc4 used fewer reported tokens than Designer and answered one more question correctly.</p>
+<div class="row actions"><a class="primary" href="#replay">▶ &nbsp; Explore replay</a><a href="#evidence">See the evidence ↓</a></div>
+</div>
+<figure>
+<figcaption class="row"><b>Agent routing</b><span class="label">Meridian Logistics</span></figcaption>
+<svg class="graph" viewBox="0 0 480 310" role="img" aria-label="Designer routes from Coordinator through three specialists for contracts, depots and incidents to CorpusSearch. ESP candidate 2cc4 uses a single Researcher instead.">
+<defs>
+<g id="ends" text-anchor="middle" style="font:600 14px Segoe UI,sans-serif"><rect x="6" y="-18" fill="white" stroke="#c9d3d2" rx="8" width="120" height="36"/><rect x="354" y="-18" fill="white" stroke="#c9d3d2" rx="8" width="120" height="36"/><text x="66" y="5">Coordinator</text><text x="414" y="5">CorpusSearch</text></g>
+<path id="edges" stroke="currentColor" fill="none" stroke-width="1.7" d="M126 0 H181 M126 0 H138 Q151 0 151 -12 V-33 Q151 -45 165 -45 H181 M126 0 H138 Q151 0 151 12 V33 Q151 45 165 45 H181"/>
+<g id="port" fill="currentColor"><circle cx="126" r="4"/><circle cx="354" r="4"/></g>
+</defs>
+<text class="caption" x="6" y="22">Designer · 4 agents</text>
+<g transform="translate(0 106)"><use href="#edges"/><use href="#edges" transform="translate(480 0) scale(-1 1)"/><use href="#ends"/><use href="#port"/>
+<g class="centers"><rect x="181" y="-63" width="118" height="36"/><rect x="181" y="-18" width="118" height="36"/><rect x="181" y="27" width="118" height="36"/></g>
+<text x="240" y="-40">Contracts</text><text x="240" y="5">Depots</text><text x="240" y="50">Incidents</text></g>
+<path d="M6 195H474" style="stroke:#d9d9da;stroke-dasharray:4 5"/>
+<g class="esp"><text class="caption" x="6" y="227">ESP 2cc4 · 2 agents</text>
+<g transform="translate(0 271)"><path d="M126 0H354"/><use href="#ends"/><use href="#port"/><rect style="fill:currentColor" x="181" y="-18" width="118" height="36"/><text style="fill:white" x="240" y="5">Researcher</text></g></g>
+</svg>
+</figure>
+</section>
+<section id="replay">
+<div class="label">01 &nbsp; / &nbsp; Recorded answers</div>
+<h2>Compare a question</h2>
+<p>Explore all 40 matched pairs from a synthetic logistics benchmark. Playback advances every eight seconds without making model calls. Live mode is disabled.</p>
+<div class="panel">
+<div class="row controls">
+<button class="primary" id="play">▶ &nbsp; Play</button>
+<button id="prev" aria-label="Previous question">←</button>
+<select id="jump" aria-label="Jump to a matched question"></select>
+<button id="next" aria-label="Next question">→</button>
+<span id="count"></span>
+<input type="range" min="1" max="40" value="1" id="seek" aria-label="Replay position">
+</div>
+<div class="question" aria-live="polite" aria-atomic="true"><h3 id="q"></h3><div>Expected answer &nbsp; <strong id="expected"></strong></div></div>
+<div class="grid" id="answers"></div>
+</div>
+<noscript>Enable JavaScript to explore the saved answers.</noscript>
+</section>
+<section id="evidence">
+<div class="label">02 &nbsp; / &nbsp; Evidence</div>
+<h2>What changed across 40 pairs?</h2>
+<p>Both networks used the same configured model, gemini-3.5-flash-lite, and retrieved up to 10 records per search. Provider metadata confirmed Gemini only.</p>
+<div class="panel"><table>
+<caption>Historical totals · 15 Fitness + 25 FRESH questions</caption>
+<thead><tr><th>Metric</th><th>Designer</th><th>ESP 2cc4</th></tr></thead>
+<tbody>
+<tr><th>Reported tokens</th><td>150,239</td><td>127,405</td></tr>
+<tr><th>Correct answers</th><td>23 / 40</td><td>24 / 40</td></tr>
+<tr><th>Model calls</th><td>368</td><td>309</td></tr>
+<tr><th>Total seconds</th><td>1,803.69</td><td>1,521.22</td></tr>
+</tbody></table></div>
+<div class="grid notes">
+<div><h3>Where the evidence holds</h3><p>2cc4 used fewer tokens on 29 of 40 questions. Only token use passed the paired sign test after Holm adjustment across four metrics (p = 0.026). FRESH alone did not replicate that result. Accuracy and speed remain uncertain.</p></div>
+<div><h3>What the pilot leaves open</h3><p>At the original cutoff four responses timed out and 27 remained pending. All 31 were subsequently recovered. A separate retrospective review credited each network with 34 of 40 fresh answers. The replay preserves the original paired scores. Totals omit interrupted attempts and three unpaired answers. The grader rejected some answers with extra numbers. These two networks cannot establish whether evolutionary search beats other methods.</p></div>
+</div>
+<a href="record.js" download>Download the frozen record (.js) ↓</a>
+</section>
+<section id="checks">
+<div class="label">02B &nbsp; / &nbsp; Separate analyses</div>
+<h2>Does the conclusion hold up?</h2>
+<div class="grid notes">
+<div>
+<h3>Answer review · 114 replies</h3>
+<p>On the complete archive, the original grader accepted 53 of 114 replies. A single reviewer with access to the answer key credited <strong>99 of 114</strong>. On FRESH, both networks scored <strong>34 of 40</strong> in that review.</p>
+<p>In 46 disputed replies, the opening gave the right value but extra numbers in the explanation triggered a rejection. The review was unblinded and assessed answers, not the quality of the evidence. The replay above keeps the original grades.</p>
+</div>
+<div>
+<h3>Simulation · seeds 42–44</h3>
+<p>Random search ranked first by mean held-out fitness across three seeds. Guided evolution tied unguided evolution. All 750 responses were synthetic, with zero model calls.</p>
+<div class="panel"><table aria-label="Simulated mean held-out fitness">
+<thead><tr><th>Method</th><th>Fitness</th></tr></thead>
+<tbody>
+<tr><th>Random search</th><td>0.7783</td></tr>
+<tr><th>Guided evolution</th><td>0.7641</td></tr>
+<tr><th>Unguided evolution</th><td>0.7641</td></tr>
+<tr><th>Designer</th><td>0.7076</td></tr>
+<tr><th>Solo</th><td>0.5767</td></tr>
+</tbody></table></div>
+</div>
+</div>
+</section>
+<section id="method">
+<div class="label">03 &nbsp; / &nbsp; Architecture</div>
+<h2>How ESP chooses what to test</h2>
+<ol class="grid">
+<li><h3>Measure a network</h3>Neuro-SAN runs the agent graph against checkable questions. The evaluator records answers, tokens, model calls and elapsed time.</li>
+<li><h3>Fit the predictor</h3>ESP trains a surrogate on stored measurements. It estimates how new configurations will perform without calling a model.</li>
+<li><h3>Change the graph</h3>Seven mutation operators vary the network. Pareto selection retains candidates with different trade-offs. This search uses rules for proposing changes.</li>
+<li><h3>Test the shortlist</h3>Run selected networks on real tasks within the call budget. Feed new measurements back to the predictor and reserve separate questions for comparison.</li>
+</ol>
+<h3>Inspect the networks in Neuro-SAN Studio</h3>
+<p>Studio displays the registered graphs for <code>h1_heldout_2cc4</code> and <code>h2_heldout_designer</code>. The historical 2cc4 registry gives its researcher a stronger model. This pilot pinned both networks to the same model.</p>
+</section>
+<section id="setup">
+<div class="label">04 &nbsp; / &nbsp; Reproduction</div>
+<h2>Check the results locally</h2>
+<p>In the <a href="https://github.com/Sivakumarraj/neuro-san-esp">project checkout ↗</a>, use a Python 3.12 virtual environment. Installation requires package access. The analysis and offline search run without a provider key.</p>
+<pre><code>python -m pip install -e ".[dev]"
+python -m scripts.esp_cli doctor
+python -m scripts.pilot_stats
+python -m scripts.offline_search --cache tests/fixtures/cache --pool 200
+python -m scripts.esp_cli demo</code></pre>
+<p>After checking the environment, pilot_stats regrades the archived answers. Offline search ranks new candidates using 12 cached measurements. The demo command serves this recording at 127.0.0.1:8787.</p>
+<details><summary>Start Studio on Windows</summary>
+<p>With your development environment active, run the local launcher from the checkout root.</p>
+<pre><code>python -m scripts.esp_cli studio</code></pre>
+<p>Open localhost:4173 and select a registry to inspect its graph. Sending a live message can incur provider charges.</p></details>
+</section>
+</main>
+<footer class="wrap row"><b>Neuro-SAN ESP</b><span>Historical replay · Live mode disabled</span><a href="#top">Back to top ↑</a></footer>
+</body></html>
