@@ -27,6 +27,22 @@ def checkpoint_path(folder, spec):
     return folder / f"{spec['task_id']}-{spec['network']}-{digest[:16]}.json"
 
 
+# Read the December archive without treating it as current live measurements.
+FROZEN_V2_GRADER = "b92689d59e79df98e49653d9309c5ebb2e4efa27084d43f6140e0972be7fb7a5"
+
+
+def resolve_checkpoint(folder, spec, live):
+    path = checkpoint_path(folder, spec)
+    if not path.exists() and spec.get("grader_hash") not in (None, FROZEN_V2_GRADER):
+        archived = dict(spec, grader_hash=FROZEN_V2_GRADER)
+        old = checkpoint_path(folder, archived)
+        if old.exists():
+            if live:
+                sys.exit("Frozen v2 archive is read-only. Use offline status or the new pilot.")
+            return old, archived
+    return path, spec
+
+
 def legacy_complete(folder, spec):
     path = checkpoint_path(folder, spec)
     if not path.exists():
@@ -107,6 +123,10 @@ def main():
         parser.error("Missing-only mode requires local v1 checkpoints and v2 output")
     if args.legacy and args.free_tier_confirmed:
         parser.error("Legacy checkpoints are read-only")
+    if args.free_tier_confirmed:
+        for path in (ROOT / "runs/gemini-v2").glob("*.json"):
+            if json.loads(path.read_text("utf8")).get("grader_hash") == FROZEN_V2_GRADER:
+                sys.exit("Frozen v2 archive is read-only. Use offline status or the new pilot.")
     logging.disable(logging.CRITICAL)
     sys.path.insert(0, str(ROOT))
     os.environ["ESP_NO_DOTENV"] = "1"
@@ -153,7 +173,7 @@ def main():
                 if not args.legacy:
                     spec.update(identities[network], protocol="reviewer-v2",
                                 accepted=list(task.accepted or (task.answer,)))
-                path = checkpoint_path(folder, spec)
+                path, spec = resolve_checkpoint(folder, spec, bool(key))
                 digest = path.stem.rsplit("-", 1)[1]
                 if path.exists():
                     row = json.loads(path.read_text("utf8"))
