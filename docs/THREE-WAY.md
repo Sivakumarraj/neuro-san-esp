@@ -100,3 +100,37 @@ Sensitivity rescales both penalties together to zero, half and double.
 It counts changes to the winner within each observed search history and
 rescores the original held-out finalists. It does not replay alternative
 searches or infer held-out scores for unjudged networks.
+
+## Resuming the local free-tier pilot
+
+On a Windows desktop with Tk and Pacific time zone data, use the tested
+checkout and its existing virtual environment. Do not run another launcher
+for the same seeds. Confirm that each original project has billing disabled.
+Run this from the repository root.
+
+```powershell
+$env:ESP_NO_DOTENV = "1"
+$env:PYTHON_DOTENV_DISABLED = "1"
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:OMP_NUM_THREADS = "1"
+$env:MKL_NUM_THREADS = "1"
+Start-Process -FilePath .\.venv\Scripts\pythonw.exe -ArgumentList '-m','scripts.pilot_session'
+```
+
+Enter one key per original project in seed order, then resume all three.
+Keep the window open. The supervisor holds credentials in process memory.
+After a close, reboot or process failure, enter the keys again.
+The program does not check project identity, billing or remaining quota.
+
+The desktop launcher adds a retry policy after the first 137 live responses.
+Describe this change in any analysis. Each seed uses the original runner,
+manifest, 90-second execution budget, grading and cumulative limits. A timeout
+stops the current attempt. After a cooldown of 65, 130 or 195 seconds the
+runner reloads the journal and retries only an unfinished evaluation. The
+first rate-limit failure waits 90 seconds. Further rate limits and explicit
+quota stops wait until 00:02 Pacific. A pair stops after five transient
+failures, including earlier timeouts and quota failures. No key rotation,
+answer substitution or task skipping occurs. Each attempt counts toward the
+original cap. Failed calls may consume unreported tokens and requests.
+A stopped seed is incomplete. Do not rank methods from unfinished runs.
+Elapsed time and retry costs cannot be treated as matched across seeds.
