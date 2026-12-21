@@ -40,6 +40,15 @@ The [five-method pilot](docs/THREE-WAY.md) has three simulated seeds.
 Guided and unguided evolution tied in all three. Real search superiority
 remains unproven. The following historical results use older protocols.
 
+## Failure-directed repair · offline experiment
+
+On 80 archived Fresh replies from 2cc4, a two-step search for output checks
+raised the correct count from 72 to 76. Enabling all supported checks reached
+79. A separate capped archive search found no advantage for failure-guided
+genome selection. Run `make repair-benchmark` without a provider key.
+
+[Methods, evidence limits and replay instructions](docs/FAILURE-DIRECTED-EVOLUTION.md)
+
 ## Gemini pilot · 16 December 2026
 
 **2cc4 used 15.2% fewer reported tokens across 40 matched questions.**

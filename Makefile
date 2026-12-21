@@ -323,3 +323,19 @@ docker:
 
 clean:
 	rm -rf .pytest_cache .ruff_cache **/__pycache__ *.egg-info .esp-networks
+
+# Output repairs over archived replies only. These targets never call a provider.
+.PHONY: diagnose repair counterfactual repair-benchmark repair-report
+diagnose: autopsy
+
+repair:
+	python scripts/repair_experiment.py repair
+
+counterfactual:
+	python scripts/repair_experiment.py counterfactual
+
+repair-benchmark:
+	python scripts/repair_experiment.py benchmark
+
+repair-report:
+	python scripts/repair_experiment.py report
