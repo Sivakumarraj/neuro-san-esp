@@ -19,7 +19,7 @@ $env:ESP_NO_DOTENV = "1"
 foreach ($seed in 42,43,44) {
     & $py -m scripts.three_way --simulate --seed $seed
 }
-& $py -m scripts.pilot_analysis --simulate --seeds 42 43 44 --output docs/pilot-simulation.json
+& $py -m scripts.pilot_analysis --simulate --seeds 42 43 44 --output runs/new-pilot-summary.json
 ```
 
 Status inspects live checkpoints only. Analysis reads completed reports
