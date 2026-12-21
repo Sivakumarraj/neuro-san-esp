@@ -105,7 +105,18 @@ Every direct dependency is pinned exactly in `pyproject.toml`, and `requirements
 the whole runtime tree the Docker images install. Upgrades are deliberate commits that re-run
 `make validate`.
 
-- **click, PYSEC-2026-2132.** Fixed in 8.3.3, which is what `requirements.lock` and the
+- **JSON serialization.** The old runtime pinned orjson 3.12.0 through
+  langgraph-sdk 0.4.6 and langsmith 0.14.1. To address PYSEC-2026-4403 through
+  PYSEC-2026-4406, both the project and the image lock pin langgraph-sdk 0.4.17,
+  langsmith 0.18.0 and meteorjson 3.13.0. Neither SDK requires orjson in this
+  configuration. [Trail of Bits describes meteorjson as a temporary fork](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/).
+  Recheck both SDKs and the fork on each dependency refresh. Rebuild images
+  and create a fresh virtual environment. Updating an existing environment
+  in place can leave an unused orjson distribution installed.
+- **PDF tests.** The dev extra uses pypdf 6.21.4 after the advisory check
+  flagged 6.19.0. The runtime images do not require this test reader.
+- **click.** [PYSEC-2026-2132](https://osv.dev/vulnerability/PYSEC-2026-2132)
+  was withdrawn. The runtime still uses 8.3.3, which is what `requirements.lock` and the
   images install. The `studio` and `dev` extras cannot follow yet: nsflow depends on gTTS,
   and gTTS 2.5.4 (the newest) requires `click<8.2`. That leaves 8.1.8 in a developer's
   environment running `make studio`, never in the runtime image. Nothing in this project
