@@ -99,10 +99,13 @@ and downloaded results may contain confidential data.
 
 The paid GitHub experiment is a separate OpenAI workflow. It can resume
 across multiple jobs. It must remain disabled during offline work.
-Do not bypass dependency audit failures. The current lock triggered
-PYSEC-2026-4403 through PYSEC-2026-4406 for orjson 3.12.0. Recheck the
-vendor advisory and lock before deployment. No exploitability determination
-has been made.
+Keep the dependency audit blocking. The original orjson 3.12.0 lock
+triggered PYSEC-2026-4403 through PYSEC-2026-4406. The updated runtime
+uses meteorjson through both parent SDKs. See the
+[dependency record](../SECURITY.md#dependencies-and-known-advisories).
+The new lock changes the experiment fingerprint. Preserve old checkpoints
+and repeat simulations in a fresh directory or checkout. Never edit a
+manifest to force resumption across this boundary.
 
 Before publishing, rerun clean Linux and Windows CI, Docker and provider
 integration checks, verify the final Studio manifest and obtain the owner's
