@@ -3,6 +3,9 @@
 This is a local candidate. The package keeps its existing version. Nothing
 in this record authorizes paid execution, deployment, a tag or publication.
 
+See the [merged local checks](LOCAL-VERIFICATION.md) for test counts,
+coverage, baseline results and outstanding validation.
+
 ## Frozen scope
 
 | Gate | Evidence required | Implementation |
