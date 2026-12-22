@@ -36,6 +36,19 @@ def delay(reason, count, now=None):
     return None
 
 
+def remaining_wait(folder, now=None):
+    paths = sorted(folder.glob("attempt-*.json"))
+    if not paths:
+        return 0
+    last = paths[-1]
+    reason = json.loads(last.read_text(encoding="utf8"))["data"].get("failure")
+    if reason not in {"quota", "rate_limit"}:
+        return 0
+    start = datetime.fromtimestamp(last.stat().st_mtime, UTC)
+    seconds = delay(reason, 2, start)
+    return max(0, int(seconds - ((now or datetime.now(UTC)) - start).total_seconds()))
+
+
 def run_seed(seed, key, notify, wait):
     folder = pilot.RUNS / "gemini" / str(seed)
     if pilot.byok.PROVIDERS["gemini"][1] != pilot.MODEL:
@@ -59,6 +72,12 @@ def run_seed(seed, key, notify, wait):
         return result
 
     with pilot.FileLock(folder / "run.lock"):
+        seconds = remaining_wait(folder)
+        if seconds:
+            resume = datetime.now().astimezone() + timedelta(seconds=seconds)
+            notify(f"Saved quota wait until {resume:%d %b %H:%M:%S}")
+            if wait(seconds):
+                raise SystemExit("Stopped locally")
         while True:
             try:
                 return pilot.run(folder, seed, request, True)
