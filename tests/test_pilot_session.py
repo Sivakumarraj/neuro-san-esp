@@ -54,3 +54,14 @@ def test_resume_preserves_saved_answer(tmp_path, monkeypatch):
 def test_key_validation():
     assert not session.valid(["", "", ""])
     assert not session.valid(["same"] * 3)
+
+
+def test_restart_quota(tmp_path):
+    import os
+
+    p = tmp_path / "attempt-000000.json"
+    p.write_text(json.dumps({"data": {"failure": "quota"}}))
+    start = datetime(2026, 12, 22, 7, 59, tzinfo=UTC)
+    os.utime(p, (start.timestamp(), start.timestamp()))
+    assert session.remaining_wait(tmp_path, start) == 181
+    assert session.remaining_wait(tmp_path, start.replace(hour=9)) == 0
