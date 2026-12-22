@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Import name -> distribution name, which differ often enough to matter.
 DISTRIBUTION = {
+    "win32cred": "pywin32",
     "langchain_core": "langchain-core",
     "sklearn": "scikit-learn",
     "PIL": "pillow",
