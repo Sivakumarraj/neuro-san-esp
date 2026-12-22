@@ -135,9 +135,8 @@ def grade(task: Task, reply: str) -> bool:
       abstention that also states a number ("not stated ... 12 hours") has
       not abstained: the question asked for the number only, or "not stated".
 
-    Every committed measurement's verdict is unchanged by this: no committed
-    reply held more than one number or repeated its question, and a test
-    re-grades all of them."""
+    Preserve this historical rule for replay and free-form measurement.
+    New fitness evaluations use benchmark_grade instead."""
     if not reply:
         return False
     options = tuple(task.accepted or (task.answer,))
@@ -148,6 +147,12 @@ def grade(task: Task, reply: str) -> bool:
         if term and re.search(rf"\b(?:not|isn't|wasn't|never)\s+(?:the |a |an )?"
                               rf"{re.escape(term)}(?![\w-])", left):
             return False
+        if term and re.search(
+            rf"\b(?:except|anything but|not equal to|other than)\s+{re.escape(term)}(?![\w-])"
+            rf"|(?<![\w-]){re.escape(term)}\s+(?:is |was )?(?:incorrect|wrong|false|not correct)\b",
+            left,
+        ):
+            return False
     if not score(options, left):
         return False
     wanted = {normalise(o) for o in options if _NUMERIC.fullmatch(normalise(o))}
@@ -156,6 +161,32 @@ def grade(task: Task, reply: str) -> bool:
     # A question that asks for the number only, answered with an abstention,
     # is answered only if the reply states no number of its own.
     return not (_numbers(left) - wanted - _numbers(task.question))
+
+
+BENCHMARK_PROTOCOL = "answer-only-v1"
+
+
+def benchmark_question(question: str) -> str:
+    """Ask for a single answer even when several choices would be acceptable."""
+    return (question + "\nReturn just one answer on one line. Use digits for numbers. "
+            "Omit labels, explanations, calculations, evidence and alternatives.")
+
+
+def benchmark_grade(task: Task, reply: str) -> bool:
+    """Match the entire answer. Never search prose or discard later assertions."""
+    if not isinstance(reply, str):
+        return False
+    lines = reply.strip().splitlines()
+    if len(lines) != 1:
+        return False
+    value = " ".join(lines[0].casefold().split()).removesuffix(".")
+    # Removing arbitrary commas would join two guesses such as 4,5 into 45.
+    if re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?", value):
+        value = value.replace(",", "")
+    return bool(value) and any(
+        value == " ".join(option.casefold().split()).removesuffix(".")
+        for option in task.accepted or (task.answer,)
+    )
 
 
 def build_tasks(world: World | None = None) -> list[Task]:

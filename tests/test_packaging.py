@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Import name -> distribution name, which differ often enough to matter.
 DISTRIBUTION = {
+    "win32cred": "pywin32",
     "langchain_core": "langchain-core",
     "sklearn": "scikit-learn",
     "PIL": "pillow",
@@ -188,3 +189,16 @@ def test_the_declared_nsflow_can_run_against_the_declared_neuro_san():
             assert (major, minor) >= (0, 7), (
                 f"{extra}: nsflow {major}.{minor} pins neuro-san<0.7, which "
                 f"this project no longer installs")
+
+def test_runtime_uses_patched_json_stack():
+    """Guard both the image lock and installations made from pyproject."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    direct = tomllib.loads((root / "pyproject.toml").read_text("utf8"))["project"]["dependencies"]
+    locked = (root / "requirements.lock").read_text("utf8").splitlines()
+    for package in ("langgraph-sdk", "langsmith", "meteorjson"):
+        pin, = [line for line in locked if line.startswith(package + "==")]
+        assert pin in direct
+    assert not any(line.lower().startswith("orjson==") for line in locked)

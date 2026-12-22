@@ -35,6 +35,7 @@ RUN --mount=type=bind,from=source,source=/app,target=/src \
     cp -a /src/. /app/ \
     && if [ -f /run/secrets/esp_ca ]; then export PIP_CERT=/run/secrets/esp_ca; fi \
     && export PIP_NO_COMPILE=1 \
+    && python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
     && pip install --no-cache-dir -r requirements.lock \
     && pip install --no-cache-dir --no-deps . \
     && useradd -m -u 1000 user \

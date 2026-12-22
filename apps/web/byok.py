@@ -41,8 +41,12 @@ def mismatched_key(provider: str, key: str) -> bool:
     return False
 
 
-def ask(provider: str, key: str, network: str, question: str) -> dict:
+def ask(provider: str, key: str, network: str, question: str, *,
+        candidate: dict | None = None) -> dict:
     """Send the secret over stdin and discard worker diagnostics."""
+    payload = {"provider": provider, "key": key, "network": network, "question": question}
+    if candidate is not None:
+        payload["candidate"] = candidate
     with tempfile.TemporaryDirectory(prefix="esp-byok-") as scratch:
         env = {
             "TEMP": scratch,
@@ -63,9 +67,7 @@ def ask(provider: str, key: str, network: str, question: str) -> dict:
                 [sys.executable, "-m", "apps.web.byok"],
                 cwd=scratch,
                 env=env,
-                input=json.dumps(
-                    {"provider": provider, "key": key, "network": network, "question": question}
-                ),
+                input=json.dumps(payload),
                 text=True,
                 encoding="utf-8",
                 stdout=subprocess.PIPE,
@@ -128,7 +130,8 @@ def search() -> dict:
         return data
 
 
-def run(provider: str, key: str, network: str, question: str) -> dict:
+def run(provider: str, key: str, network: str, question: str, *,
+        candidate: dict | None = None) -> dict:
     # Provider settings and model caches are process-global in the SDKs.
     # Set them here, before importing either ESP or the provider drivers.
     key_name, model = PROVIDERS[provider]
@@ -149,11 +152,22 @@ def run(provider: str, key: str, network: str, question: str) -> dict:
     from esp.evolve import paid
     from esp.serving import conversational, graded, retarget
 
-    source = paid.judged_designer() if network == "designer" else paid.winner()
-    genome = conversational(retarget(source, model, model))
+    if candidate is not None:
+        from esp.genome.definition import Genome
+        from esp.genome.mutations import check
+
+        genome = Genome.from_canonical(candidate)
+        check(genome)
+        if (network != genome.genome_hash() or genome.default_model != model
+                or any(a.model not in (None, model) for a in genome.agents.values())):
+            raise ValueError("Experiment candidate mismatch")
+    else:
+        source = paid.judged_designer() if network == "designer" else paid.winner()
+        genome = conversational(retarget(source, model, model))
     expected = graded(question)
     trial = Task("review", question, expected.answer if expected else "", 1)
-    result = run_suite(str(write_network(genome).resolve()), [trial], workers=1, answer_limit=None)
+    result = run_suite(str(write_network(genome).resolve()), [trial], workers=1,
+                       answer_limit=None, **({"benchmark": True} if candidate else {}))
     item = result.results[0]
     if item.status == "quota_exhausted":
         return {"status": "quota"}
@@ -168,6 +182,9 @@ def run(provider: str, key: str, network: str, question: str) -> dict:
             if marker in message:
                 return {"status": "provider_error", "reason": reason}
         return {"status": "provider_error", "reason": "invalid_usage_or_answer"}
+    if candidate:
+        from esp.eval.tasks import benchmark_grade
+        grade = benchmark_grade
     return {
         "answer": item.answer.replace(key, "[redacted]"),
         "genome_hash": genome.genome_hash(),

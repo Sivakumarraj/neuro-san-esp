@@ -1,0 +1,289 @@
+{
+  "simulated": true,
+  "grading": "answer-only-v1",
+  "code": "8afc1dd128174e1f0716b5bb96ce3fd561db7b171803fe672cbec87d19df5668",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "fitness_sign_tests": {
+    "random": {
+      "decisive": 1,
+      "wins": 0,
+      "ties": 2,
+      "p_raw": 1.0,
+      "win_fraction_95": [
+        0.0,
+        0.975
+      ],
+      "p_holm": 1.0
+    },
+    "evolution": {
+      "decisive": 0,
+      "wins": 0,
+      "ties": 3,
+      "p_raw": 1.0,
+      "win_fraction_95": null,
+      "p_holm": 1.0
+    },
+    "designer": {
+      "decisive": 3,
+      "wins": 2,
+      "ties": 0,
+      "p_raw": 1.0,
+      "win_fraction_95": [
+        0.09429932405024613,
+        0.9915962413403874
+      ],
+      "p_holm": 1.0
+    },
+    "solo": {
+      "decisive": 3,
+      "wins": 3,
+      "ties": 0,
+      "p_raw": 0.25,
+      "win_fraction_95": [
+        0.2924017738212867,
+        1.0
+      ],
+      "p_holm": 1.0
+    }
+  },
+  "common_protocol": "eea695e648678ffe57e9fd4229eb9b37c7f7f5bc7708c0643733682de181bb61",
+  "totals": {
+    "responses": 750,
+    "model_calls": 0,
+    "tokens": 5560997,
+    "attempts": 750
+  },
+  "failures": {},
+  "mean_holdout": {
+    "random": {
+      "fitness": 0.77834239,
+      "accuracy": 0.81666667,
+      "tokens": 154584.33333333,
+      "model_calls": 0,
+      "agents": 3.33333333
+    },
+    "evolution": {
+      "fitness": 0.76405253,
+      "accuracy": 0.8,
+      "tokens": 146404,
+      "model_calls": 0,
+      "agents": 3
+    },
+    "guided": {
+      "fitness": 0.76405253,
+      "accuracy": 0.8,
+      "tokens": 146404,
+      "model_calls": 0,
+      "agents": 3
+    },
+    "designer": {
+      "fitness": 0.70755371,
+      "accuracy": 0.75,
+      "tokens": 167787,
+      "model_calls": 0,
+      "agents": 4
+    },
+    "solo": {
+      "fitness": 0.57665458,
+      "accuracy": 0.6,
+      "tokens": 105616,
+      "model_calls": 0,
+      "agents": 1
+    }
+  },
+  "fallbacks": 0,
+  "gated_rounds": {
+    "accuracy": 8,
+    "tokens": 0
+  },
+  "guided_rounds": 12,
+  "guided_tied_top": 6,
+  "guided_nonfirst": 8,
+  "paired_guided_minus": {
+    "random": {
+      "fitness": {
+        "mean": -0.01428986,
+        "minimum": -0.04286958,
+        "maximum": 0.0,
+        "positive": 0,
+        "ties": 2,
+        "negative": 1
+      },
+      "accuracy": {
+        "mean": -0.01666667,
+        "minimum": -0.05,
+        "maximum": 0.0,
+        "positive": 0,
+        "ties": 2,
+        "negative": 1
+      },
+      "tokens": {
+        "mean": -8180.33333333,
+        "minimum": -24541,
+        "maximum": 0,
+        "positive": 0,
+        "ties": 2,
+        "negative": 1
+      },
+      "model_calls": {
+        "mean": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "same_winner_seeds": 2
+    },
+    "evolution": {
+      "fitness": {
+        "mean": 0.0,
+        "minimum": 0.0,
+        "maximum": 0.0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "accuracy": {
+        "mean": 0.0,
+        "minimum": 0.0,
+        "maximum": 0.0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "tokens": {
+        "mean": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "model_calls": {
+        "mean": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "same_winner_seeds": 3
+    },
+    "designer": {
+      "fitness": {
+        "mean": 0.05649882,
+        "minimum": -0.04302658,
+        "maximum": 0.11263124,
+        "positive": 2,
+        "ties": 0,
+        "negative": 1
+      },
+      "accuracy": {
+        "mean": 0.05,
+        "minimum": -0.05,
+        "maximum": 0.1,
+        "positive": 2,
+        "ties": 0,
+        "negative": 1
+      },
+      "tokens": {
+        "mean": -21383,
+        "minimum": -40934,
+        "maximum": 541,
+        "positive": 1,
+        "ties": 0,
+        "negative": 2
+      },
+      "model_calls": {
+        "mean": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "same_winner_seeds": 0
+    },
+    "solo": {
+      "fitness": {
+        "mean": 0.18739796,
+        "minimum": 0.08787256,
+        "maximum": 0.24353038,
+        "positive": 3,
+        "ties": 0,
+        "negative": 0
+      },
+      "accuracy": {
+        "mean": 0.2,
+        "minimum": 0.1,
+        "maximum": 0.25,
+        "positive": 3,
+        "ties": 0,
+        "negative": 0
+      },
+      "tokens": {
+        "mean": 40788,
+        "minimum": 21237,
+        "maximum": 62712,
+        "positive": 3,
+        "ties": 0,
+        "negative": 0
+      },
+      "model_calls": {
+        "mean": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "positive": 0,
+        "ties": 3,
+        "negative": 0
+      },
+      "same_winner_seeds": 0
+    }
+  },
+  "penalty_scale": {
+    "0": {
+      "search_winner_changes": {
+        "random": 0,
+        "evolution": 0,
+        "guided": 0
+      },
+      "fixed_finalist_guided_minus": {
+        "random": -0.01666667,
+        "evolution": 0.0,
+        "designer": 0.05,
+        "solo": 0.2
+      }
+    },
+    "0.5": {
+      "search_winner_changes": {
+        "random": 0,
+        "evolution": 0,
+        "guided": 0
+      },
+      "fixed_finalist_guided_minus": {
+        "random": -0.01547826,
+        "evolution": 0.0,
+        "designer": 0.05324941,
+        "solo": 0.19369898
+      }
+    },
+    "2": {
+      "search_winner_changes": {
+        "random": 0,
+        "evolution": 0,
+        "guided": 0
+      },
+      "fixed_finalist_guided_minus": {
+        "random": -0.01191305,
+        "evolution": 0.0,
+        "designer": 0.06299764,
+        "solo": 0.17479591
+      }
+    }
+  }
+}

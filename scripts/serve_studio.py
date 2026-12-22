@@ -22,7 +22,7 @@ offers as one-click prompts.
 
 The evaluator is included and public, so a measurement can be asked for from
 the same chat panel ("measure the designer's shape against the best evolved
-network"). The optimiser is included but stays private, as it is in the
+network"). The CLI omits the optimizer unless --enable-optimizer is requested. It is private in the
 deployed manifest: it spends the day's whole evaluation budget when poked.
 """
 
@@ -263,7 +263,19 @@ def main() -> int:
                         help="serve only the N best networks (default: all)")
     parser.add_argument("--no-optimizer", action="store_true",
                         help="leave the optimiser out of the manifest")
+    parser.add_argument("--enable-optimizer", action="store_true",
+                        help="explicitly include the private optimizer (may spend API credit)")
+    parser.add_argument("--scratch", type=Path, help="Empty directory for temporary manifests")
     args = parser.parse_args()
+    global REGISTRY
+    if args.scratch:
+        import shutil
+        if not args.scratch.is_dir() or any(args.scratch.iterdir()) or args.enable_optimizer:
+            parser.error("Scratch mode requires an empty directory and no optimizer")
+        REGISTRY = args.scratch.resolve()
+        shutil.copyfile(ROOT / "registries/evaluator.hocon", REGISTRY / "evaluator.hocon")
+    if args.no_optimizer and args.enable_optimizer:
+        parser.error("Choose one optimizer mode")
 
     records = measurements.load()
     if not records:
@@ -273,7 +285,7 @@ def main() -> int:
     if args.top:
         records = records[:args.top]
 
-    written, manifest = write(records, include_optimizer=not args.no_optimizer,
+    written, manifest = write(records, include_optimizer=args.enable_optimizer,
                               heldout=True)
 
     pair = sorted(REGISTRY.glob("h[0-9]_*.hocon"))
@@ -284,14 +296,14 @@ def main() -> int:
             print(f"      {path.stem}")
         print()
     print(f"{len(written)} measured network(s) rendered into "
-          f"{REGISTRY.relative_to(ROOT)}/:\n")
+          f"{REGISTRY}/:\n")
     for rank, (record, path) in enumerate(zip(records, written, strict=True),
                                           start=1):
         print(f"  {rank:>2}. {path.stem:32} "
               f"fitness {record.fitness:+.4f}  acc {record.accuracy:.4f}  "
               f"{record.tokens:>8,} tokens  {record.agents} agent(s)")
 
-    print(f"\n  manifest: {manifest.relative_to(ROOT)}")
+    print(f"\n  manifest: {manifest}")
     print("\nOpen them in the accelerator UI:\n")
     print(f"  AGENT_MANIFEST_FILE={manifest} \\")
     print(f"  AGENT_TOOL_PATH={ROOT} PYTHONPATH={ROOT} \\")

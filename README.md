@@ -28,6 +28,43 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
+## Live Gemini pilot · 22 December 2026
+
+**365 search responses saved across three seeds. No held-out results yet.**
+The pilot compares independent random search, unguided evolution and
+predictor-guided ESP. Designer and solo are fixed baselines. Each search
+gets the same number of candidate evaluations. Actual model usage varies.
+
+| Seed | Saved responses | Reported model calls | Reported tokens |
+| --- | --- | --- | --- |
+| 42 | 115 | 863 | 403,613 |
+| 43 | 131 | 898 | 463,991 |
+| 44 | 119 | 872 | 407,361 |
+| Total | 365 | 2,633 | 1,274,965 |
+
+All three runs reached a quota wait at this snapshot. The counts cover
+successful responses only. Failed attempts may also consume quota.
+Recovery rules changed after 137 and 219 responses. The
+[experiment protocol](docs/THREE-WAY.md) documents both changes.
+No live winner has been established.
+
+In the [offline simulation](docs/pilot-reconciled.json), random search
+scored 49/60 and both evolutionary methods scored 48/60. They selected
+the same finalists on all three seeds. The same 20 questions recur across
+seeds. These synthetic scores are separate from the live pilot.
+
+## Review the candidate offline
+
+Open the [recorded demo](site/index.html) locally or run
+`python -m scripts.esp_cli demo` from an installed checkout. No key is needed.
+The [verification record](docs/LOCAL-VERIFICATION.md) covers the earlier
+engineering checks. See the [release criteria](docs/RELEASE-CRITERIA.md)
+for outstanding validation.
+
+The [114-answer audit](docs/ANSWER-AUDIT.md) preserves every original
+verdict. Retrospective review credited 34/40 fresh answers for each network.
+The following archive studies used different protocols.
+
 ## Failure-directed repair · offline experiment
 
 On 80 archived Fresh replies from 2cc4, a two-step search for output checks
@@ -44,7 +81,7 @@ It answered one more question correctly. Both networks used the same configured
 Gemini model and retrieval width on a synthetic logistics benchmark.
 
 | Network | Correct | Tokens | Model calls | Total seconds |
-| --- | ---: | ---: | ---: | ---: |
+| --- | --: | --: | --: | --: |
 | Designer | 23/40 | 150,239 | 368 | 1,803.69 |
 | ESP candidate 2cc4 | 24/40 | 127,405 | 309 | 1,521.22 |
 

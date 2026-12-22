@@ -29,21 +29,18 @@ Designer timed out on T06, 2cc4 on T08 and both on F21. Transient failures on
 T06 and F17 succeeded on retry. Quota stopped 2cc4 on F27. F28–F40 were
 unattempted. Missingness may favor easier questions.
 
-## Resume locally
+## Completed recovery
 
-From the project root, only after confirming billing remains disabled and free
-quota is available, run the following in PowerShell. The command sends benchmark
-questions to Google. It reuses this checkout's private checkpoints, skips recorded
-execution limits and starts from scratch on a clean checkout.
+The local v1 archive has 83 successful responses. All 31 gaps were recovered
+in v2. The frozen December archive is read-only. Do not use this runner for
+new trials. See the [114-response review](ANSWER-AUDIT.md) for the two
+protocols and [new benchmark](THREE-WAY.md) for prospective tests.
+
+Only on a machine holding the private checkpoints, check completion offline.
 
 ```powershell
-$py = Get-Content .esp-python-path
-& $py scripts/gemini_pairs.py --free-tier-confirmed
+python scripts/gemini_pairs.py --only-missing-v1 --expect-gaps 31
 ```
-
-Omit the flag for an offline summary of local checkpoints. The flag records
-operator intent and cannot inspect billing. Keep the protocol and code fixed
-when resuming. The frozen record above stays unchanged.
 
 ## Offline analysis
 
