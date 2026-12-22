@@ -209,7 +209,8 @@ def test_live_cache_checks_task_corpus_and_protocol(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "NETWORK_DIR", tmp_path)
     genome = SEEDS["solo"]()
 
-    def measure(path, tasks):
+    def measure(path, tasks, *, benchmark):
+        assert benchmark
         result = TaskResult(tasks[0].task_id, tasks[0].hops, True, 1, tasks[0].answer)
         return runner.SuiteRun([result], 42, 0.1, 1)
 

@@ -67,11 +67,12 @@ langchain-protocol==0.0.19
 langgraph==1.2.12
 langgraph-checkpoint==4.2.0
 langgraph-prebuilt==1.1.0
-langgraph-sdk==0.4.6
-langsmith==0.14.1
+langgraph-sdk==0.4.17
+langsmith==0.18.0
 leaf-common==1.4.4
 matplotlib==3.11.2
 mcp==1.30.0
+meteorjson==3.13.0
 multidict==6.9.1
 narwhals==2.26.0
 neuro-san==0.7.5
@@ -79,7 +80,6 @@ numpy==2.5.3
 objsize==0.8.0
 openai==2.54.0
 openrouter==0.10.8
-orjson==3.12.0
 ormsgpack==1.12.2
 packaging==26.3
 pillow==13.0.0

@@ -28,7 +28,8 @@ WORKDIR /app
 # coverage and the whole nsflow UI (1.16 GB) into a container that runs none
 # of them, and resolved whatever versions pip picked on the day of the build.
 COPY requirements.lock ./
-RUN pip install --no-cache-dir -r requirements.lock
+RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
+    && pip install --no-cache-dir -r requirements.lock
 
 COPY pyproject.toml README.md ./
 COPY esp ./esp

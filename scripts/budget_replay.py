@@ -55,5 +55,32 @@ def replay(rows, seed=42):
     }
 
 
+def compare(rows, seeds):
+    """One new label per arm after the same eight initial measurements."""
+    runs, skipped = [], []
+    for seed in seeds:
+        try:
+            runs.append(replay(rows, seed))
+        except ValueError as exc:
+            if "reachable held-out" not in str(exc):
+                raise
+            skipped.append(seed)
+    return {
+        "runs": runs, "unreachable": skipped,
+        "fallbacks": sum(r["fallback"] for r in runs),
+        "mean_child": {
+            arm: sum(r["child_fitness"][arm] for r in runs) / len(runs)
+            for arm in ("random", "evolution", "guided") if runs
+        },
+    }
+
+
 if __name__ == "__main__":
-    print(json.dumps(replay(measurements.load()), indent=2))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seeds", type=int)
+    args = parser.parse_args()
+    rows = measurements.load()
+    if args.seeds is not None and args.seeds < 1:
+        parser.error("Expected a positive seed count")
+    print(json.dumps(compare(rows, range(args.seeds)) if args.seeds else replay(rows), indent=2))

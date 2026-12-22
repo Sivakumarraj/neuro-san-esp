@@ -259,3 +259,17 @@ def test_the_readme_quotes_the_price_the_plan_prints():
         assert phrase in readme
     low, high = pool.tokens_per_question()
     assert f"{low:,} to {high:,} tokens a question" in readme
+
+
+def test_small_histogram_fit_uses_one_worker_and_restores_limits():
+    from threadpoolctl import threadpool_limits
+
+    from esp.surrogate.per_question import QuestionPredictor
+
+    observed = [m.observed() for m in noise_pool(12, 11)]
+    with threadpool_limits(limits=2, user_api="openmp"):
+        model = QuestionPredictor(members=1, max_iter=2).fit(observed, QUESTIONS)
+        assert model._accuracy[0]._bin_mapper.n_threads == 1
+        from threadpoolctl import threadpool_info
+        assert all(p["num_threads"] == 2 for p in threadpool_info()
+                   if p["user_api"] == "openmp")
