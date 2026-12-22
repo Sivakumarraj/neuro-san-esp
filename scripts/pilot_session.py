@@ -10,6 +10,29 @@ from zoneinfo import ZoneInfo
 from scripts import three_way as pilot
 
 SEEDS = (42, 43, 44)
+VAULT = "NeuroSanESP/Gemini/three-way-v2/42-43-44"
+RECOVERABLE = {"provider_error", "agent_exception", "interrupted"}
+TRANSIENT = {"time_limit", "rate_limit", "quota"}
+
+
+def save_keys(store, keys):
+    record = dict(
+        TargetName=VAULT,
+        UserName="ESP Gemini seeds 42-44",
+        Type=store.CRED_TYPE_GENERIC,
+        Persist=store.CRED_PERSIST_LOCAL_MACHINE,
+        CredentialBlob=json.dumps(dict(zip(SEEDS, keys, strict=True))),
+    )
+    store.CredWrite(record, 0)
+    if load_keys(store) != keys:
+        raise ValueError("Credential verification failed")
+
+
+def load_keys(store):
+    data = json.loads(store.CredRead(VAULT, store.CRED_TYPE_GENERIC, 0)["CredentialBlob"])
+    if not isinstance(data, dict) or set(data) != set(map(str, SEEDS)):
+        raise ValueError("Invalid seed mapping")
+    return [data[str(seed)] for seed in SEEDS]
 
 
 def valid(keys):
@@ -22,6 +45,8 @@ def valid(keys):
 
 
 def delay(reason, count, now=None):
+    if reason in RECOVERABLE:
+        return 90 if count == 1 else None
     if count >= 5:
         return None
     if reason == "time_limit":
@@ -42,10 +67,10 @@ def remaining_wait(folder, now=None):
         return 0
     last = paths[-1]
     reason = json.loads(last.read_text(encoding="utf8"))["data"].get("failure")
-    if reason not in {"quota", "rate_limit"}:
+    if reason not in {"quota", "rate_limit"} | RECOVERABLE:
         return 0
     start = datetime.fromtimestamp(last.stat().st_mtime, UTC)
-    seconds = delay(reason, 2, start)
+    seconds = delay(reason, 1 if reason in RECOVERABLE else 2, start)
     return max(0, int(seconds - ((now or datetime.now(UTC)) - start).total_seconds()))
 
 
@@ -61,7 +86,7 @@ def run_seed(seed, key, notify, wait):
             row = json.loads(path.read_text(encoding="utf8"))["data"]
             if (row["genome_hash"], row["task_id"]) == (digest, task.task_id) and row.get(
                 "failure"
-            ) in {"time_limit", "quota", "rate_limit"}:
+            ) in TRANSIENT:
                 previous.append(row)
         if len(previous) >= 5:
             raise SystemExit("Retry ceiling")
@@ -72,10 +97,20 @@ def run_seed(seed, key, notify, wait):
         return result
 
     with pilot.FileLock(folder / "run.lock"):
+        paths = sorted(folder.glob("attempt-*.json"))
+        if paths:
+            rows = [json.loads(p.read_text(encoding="utf8"))["data"] for p in paths]
+            last = rows[-1]
+            if last.get("failure") in RECOVERABLE and sum(
+                r["genome_hash"] == last["genome_hash"]
+                and r["task_id"] == last["task_id"]
+                and r.get("failure") in RECOVERABLE for r in rows
+            ) >= 2:
+                raise SystemExit("Repeated failure. Review journal before retrying.")
         seconds = remaining_wait(folder)
         if seconds:
             resume = datetime.now().astimezone() + timedelta(seconds=seconds)
-            notify(f"Saved quota wait until {resume:%d %b %H:%M:%S}")
+            notify(f"Saved retry wait until {resume:%d %b %H:%M:%S}")
             if wait(seconds):
                 raise SystemExit("Stopped locally")
         while True:
@@ -88,17 +123,18 @@ def run_seed(seed, key, notify, wait):
                 rows = [json.loads(p.read_text(encoding="utf8"))["data"] for p in paths]
                 last = rows[-1]
                 reason = last["failure"]
+                group = RECOVERABLE if reason in RECOVERABLE else TRANSIENT
                 count = sum(
                     r["genome_hash"] == last["genome_hash"]
                     and r["task_id"] == last["task_id"]
-                    and r.get("failure") in {"time_limit", "quota", "rate_limit"}
+                    and r.get("failure") in group
                     for r in rows
                 )
                 seconds = delay(reason, count)
                 if seconds is None or len(rows) >= pilot.DEFAULT_LIMITS["attempts"]:
                     raise
                 resume = datetime.now().astimezone() + timedelta(seconds=seconds)
-                notify(f"{reason} | retry at {resume:%d %b %H:%M:%S}")
+                notify(f"{last['task_id']} | {reason} | retry at {resume:%d %b %H:%M:%S}")
                 if wait(seconds):
                     raise SystemExit("Stopped locally") from None
 
@@ -149,14 +185,36 @@ def main():
     ok = tk.BooleanVar()
     confirm = ttk.Checkbutton(box, variable=ok, text="All three projects have billing disabled.")
     confirm.pack(anchor="w", pady=12)
-    note = ttk.Label(box, text="Keys stay in memory. Closing this window stops the runs.")
+    remember = tk.BooleanVar(value=os.name == "nt")
+    ttk.Checkbutton(box, variable=remember, text="Save in Windows Credential Manager").pack()
+    note = ttk.Label(box, text="Leave all fields blank to reuse saved keys.")
     note.pack(anchor="w")
 
     def start():
         keys = [field.get().strip() for field in entries]
-        if not ok.get() or not valid(keys):
+        if not ok.get():
+            note.config(text="Confirm billing is disabled first.")
+            return
+        reuse = not any(keys)
+        if reuse:
+            try:
+                import win32cred
+
+                keys = load_keys(win32cred)
+            except Exception:
+                note.config(text="No usable saved keys. Enter all three once.")
+                return
+        if not valid(keys):
             note.config(text="Confirm free tier and enter three distinct valid keys.")
             return
+        if remember.get() and not reuse:
+            try:
+                import win32cred
+
+                save_keys(win32cred, keys)
+            except Exception:
+                note.config(text="Windows vault write failed. No runs started.")
+                return
         button.state(["disabled"])
         confirm.state(["disabled"])
         for seed, field, key in zip(SEEDS, entries, keys, strict=True):
@@ -179,7 +237,7 @@ def main():
 
     def close():
         if any(p.is_alive() for p in jobs) and not messagebox.askyesno(
-            "Stop pilot?", "Stop active sessions? You will need to re-enter keys later."
+            "Stop pilot?", "Stop active sessions? Saved answers will be preserved."
         ):
             return
         win.destroy()

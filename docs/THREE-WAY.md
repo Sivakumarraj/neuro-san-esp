@@ -118,8 +118,14 @@ Start-Process -FilePath .\.venv\Scripts\pythonw.exe -ArgumentList '-m','scripts.
 ```
 
 Enter one key per original project in seed order, then resume all three.
-Keep the window open. The supervisor holds credentials in process memory.
-After a close, reboot or process failure, enter the keys again.
+Keep the window open. With Windows storage selected, the launcher saves
+the ordered keys as a single Windows Credential Manager generic credential
+named `NeuroSanESP/Gemini/three-way-v2/42-43-44` using pywin32. Leave all
+three fields blank on restart to reuse it. Confirm billing each time.
+Other processes running as the same Windows user may access the entry.
+To replace it, enter all three keys again with storage selected. To forget
+it, remove that entry in Windows Credential Manager. Unchecking storage
+prevents a new write and does not erase an existing entry.
 The program does not check project identity, billing or remaining quota.
 
 The desktop launcher adds a retry policy after the first 137 live responses.
@@ -132,5 +138,13 @@ quota stops wait until 00:02 Pacific. A pair stops after five transient
 failures, including earlier timeouts and quota failures. No key rotation,
 answer substitution or task skipping occurs. Each attempt counts toward the
 original cap. Failed calls may consume unreported tokens and requests.
+
+After 219 saved responses, the desktop supervisor added one recovery
+attempt per network and question for provider errors, agent exceptions
+or interruptions as a group. The cooldown is 90 seconds. A second such
+failure stops for review, including across restarts. An interruption
+requires restarting the launcher. The pilot retains its earlier results,
+so report this policy change alongside the earlier timeout change.
+
 A stopped seed is incomplete. Do not rank methods from unfinished runs.
 Elapsed time and retry costs cannot be treated as matched across seeds.

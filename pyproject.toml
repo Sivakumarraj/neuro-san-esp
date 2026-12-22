@@ -88,7 +88,8 @@ studio = ["nsflow==0.7.3"]
 #
 # pytest-cov and pymarkdownlnt are what CI runs beyond the suite: coverage of the
 # `esp` package, and the same markdown linter neuro-san gates its docs with.
-dev = ["pytest==9.1.1", "pytest-cov==7.1.0", "ruff==0.16.8", "pymarkdownlnt==0.9.40",
+dev = ["pywin32==312; sys_platform == 'win32'",
+       "pytest==9.1.1", "pytest-cov==7.1.0", "ruff==0.16.8", "pymarkdownlnt==0.9.40",
        "pypdf==6.21.4", "pyhocon==0.3.63", "nsflow==0.7.3"]
 
 [tool.setuptools.packages.find]
