@@ -17,6 +17,7 @@ dependencies = [
     "langchain-core==1.6.5",
     # Both SDKs switched off vulnerable orjson. Keep editable installs aligned
     # with the image lock until the next verified dependency refresh.
+    "langgraph==1.2.14",
     "langgraph-sdk==0.4.17",
     "langsmith==0.18.0",
     "meteorjson==3.13.0",

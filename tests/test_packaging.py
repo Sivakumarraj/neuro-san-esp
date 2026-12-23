@@ -199,7 +199,7 @@ def test_runtime_uses_patched_json_stack():
     root = Path(__file__).resolve().parents[1]
     direct = tomllib.loads((root / "pyproject.toml").read_text("utf8"))["project"]["dependencies"]
     locked = (root / "requirements.lock").read_text("utf8").splitlines()
-    for package in ("langgraph-sdk", "langsmith", "meteorjson"):
+    for package in ("langgraph", "langgraph-sdk", "langsmith", "meteorjson"):
         pin, = [line for line in locked if line.startswith(package + "==")]
         assert pin in direct
     assert not any(line.lower().startswith("orjson==") for line in locked)

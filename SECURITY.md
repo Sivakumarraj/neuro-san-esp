@@ -110,6 +110,8 @@ the whole runtime tree the Docker images install. Upgrades are deliberate commit
   by commit and archive SHA-256. The build reports 13.1.0.dev0. Earlier snapshots may use the same
   version, so preserve the hash. CI resolves the lock and queries OSV in strict mode without exceptions.
   Replace both source references with an audited stable release once available and retest the images.
+- **LangGraph.** Both manifests use 1.2.14 to address
+  [GHSA-3fx2-cqw9-xr3c](https://github.com/advisories/GHSA-3fx2-cqw9-xr3c).
 - **JSON serialization.** The old runtime pinned orjson 3.12.0 through
   langgraph-sdk 0.4.6 and langsmith 0.14.1. To address PYSEC-2026-4403 through
   PYSEC-2026-4406, both the project and the image lock pin langgraph-sdk 0.4.17,

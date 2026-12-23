@@ -46,8 +46,8 @@ On Windows use Visual Studio C++ Build Tools and vcpkg. In a developer PowerShel
 ```powershell
 vcpkg install libjpeg-turbo:x64-windows-static-md zlib:x64-windows-static-md
 $root = Join-Path (Split-Path (Get-Command vcpkg).Source) 'installed/x64-windows-static-md'
-$env:INCLUDE = "$root/include;$env:INCLUDE"
-$env:LIB = "$root/lib;$env:LIB"
+$env:C_INCLUDE_PATH = "$root/include"
+$env:LIBRARY_PATH = "$root/lib"
 ```
 
 Python 3.12+. The installation downloads dependencies. The following verification and
