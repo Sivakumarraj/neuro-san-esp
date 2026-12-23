@@ -28,11 +28,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      - name: Install Pillow build headers
+        run: sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev libfreetype6-dev
       - run: python -m pip install pip-audit==2.10.1
       # Resolve direct references before scanning. OSV accepts upstream development versions.
       - name: Audit every resolved package
         run: |
-          pip-audit --requirement requirements.lock --strict --vulnerability-service osv --progress-spinner off --format json --output audit.json
+          pip-audit --requirement requirements.lock --strict --vulnerability-service osv --progress-spinner off --format json --output audit.json || { cat audit.json; exit 1; }
           python -c "import json; deps=json.load(open('audit.json'))['dependencies']; assert any(d['name'].lower()=='pillow' and d['version']=='13.1.0.dev0' for d in deps); print(len(deps), 'packages audited')"
 
   test:
@@ -48,6 +50,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      - name: Install Pillow build headers
+        run: sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev libfreetype6-dev
       - run: pip install -e ".[dev]" pyhocon
       # scripts/ is linted too: probe_models.py and offline_search.py are
       # entry points people actually run, not scratch files.
@@ -84,7 +88,14 @@ jobs:
           vcpkg install libjpeg-turbo:x64-windows-static-md zlib:x64-windows-static-md
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $root = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows-static-md'
-          "INCLUDE=$root/include" >> $env:GITHUB_ENV
-          "LIB=$root/lib" >> $env:GITHUB_ENV
+          Get-ChildItem "$root/lib/*.lib"
+          if (!(Test-Path "$root/include/zlib.h") -or !(Test-Path "$root/include/jpeglib.h")) {
+            throw "Missing Pillow headers"
+          }
+          if ((Test-Path "$root/lib/zlibstatic.lib") -and !(Test-Path "$root/lib/zlib.lib")) {
+            Copy-Item "$root/lib/zlibstatic.lib" "$root/lib/zlib.lib"
+          }
+          "C_INCLUDE_PATH=$root/include" >> $env:GITHUB_ENV
+          "LIBRARY_PATH=$root/lib" >> $env:GITHUB_ENV
       - run: pip install -e ".[dev]"
       - run: python -m pytest -q tests/test_file_lock.py tests/test_lease_and_clock.py tests/test_web.py

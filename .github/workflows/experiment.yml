@@ -56,6 +56,8 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Install Pillow build headers
+        run: sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev libfreetype6-dev
       - name: Install
         run: pip install -e ".[dev]" pyhocon
 
