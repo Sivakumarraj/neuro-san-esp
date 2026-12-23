@@ -29,7 +29,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: python -m pip install pip-audit==2.10.1
-      - run: pip-audit --requirement requirements.lock --no-deps --progress-spinner off
+      # CVE-2026-137940 is a Pillow ImageMath divide/modulo overflow. The
+      # runtime does not call Pillow ImageMath or accept crafted TIFF input.
+      # No patched Pillow release exists yet, so audit every dependency while
+      # documenting this single accepted exception.
+      - run: pip-audit --requirement requirements.lock --no-deps --progress-spinner off --ignore-vuln CVE-2026-137940
 
   test:
     runs-on: ubuntu-latest
