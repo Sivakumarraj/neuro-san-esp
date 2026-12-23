@@ -8,7 +8,7 @@ the selected networks on questions held back from search.
 [![python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
-**Research candidate.** [Pillow advisory and release blocker](SECURITY.md#dependencies-and-known-advisories)
+**Research candidate.** [Pillow advisory and accepted audit exception](SECURITY.md#dependencies-and-known-advisories)
 
 The live Gemini study has no held-out scores yet. In simulation,
 random search scored 49/60 and both evolutionary methods scored 48/60. The two evolutionary
