@@ -1,6 +1,6 @@
 # Three-way Gemini search pilot
 
-**Checkpoint compatibility.** The December pilot used commit `2fc0fc2` at the 365-answer
+**Checkpoint compatibility.** The December pilot used tree-equivalent revision `0661094` at the 365-answer
 snapshot. Keep its original checkout and journals together. The local reviewer integration
 changes the worker fingerprint. Use a fresh directory for new runs with the integrated
 code. Never modify a manifest to bypass the compatibility check.
