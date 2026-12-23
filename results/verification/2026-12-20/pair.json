@@ -1,0 +1,96 @@
+{
+  "answer": "The depot manager of Meridian Logistics depot D08 is A. Okonkwo.",
+  "trace": [
+    [
+      "Coordinator"
+    ],
+    [
+      "Coordinator",
+      "DepotSpecialist"
+    ],
+    [
+      "Coordinator",
+      "DepotSpecialist",
+      "CorpusSearch"
+    ],
+    [
+      "Coordinator",
+      "DepotSpecialist"
+    ],
+    [
+      "Coordinator"
+    ]
+  ],
+  "source_hash": "4b24e8ebf466e46c",
+  "genome_hash": "2e766e82aeef03be",
+  "hocon": "{\n    \"llm_config\": {\"class\": \"apps.web.qwen_chat.LocalQwen\", \"model_name\": \"Qwen2.5-0.5B-Instruct-Q4_K_M\"},\n    \"metadata\": {\"description\": \"ESP candidate network.\"},\n    \"max_steps\": 20,\n    \"max_execution_seconds\": 90,\n    \"tools\": [\n        {\n            \"name\": \"Coordinator\",\n            \"function\": {\n                \"description\": \"Coordinate a question about Meridian Logistics.\",\n            },\n            \"instructions\": \"You coordinate specialists to answer questions about Meridian Logistics.\\nChoose from the specialists available to you, using their descriptions to decide who can help. Questions spanning two areas need two calls: ask one, take the identifier it returns, then ask the next with that identifier.\\nThen report the answer.\\nYou have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\\nAnswer in full. Open with the answer itself in one plain sentence. Then show how it was established: each identifier followed (depot, contract, incident), what the document for each one says, and any figures combined, with the calculation written out. If the documents do not settle the question, say which part is missing instead of guessing.\",\n            \"tools\": [\"ContractSpecialist\", \"CorpusSearch\", \"DepotSpecialist\", \"DepotSpecialist1\", \"IncidentSpecialist\"],\n        },\n        {\n            \"name\": \"ContractSpecialist\",\n            \"function\": {\n                \"description\": \"Look up contracts: client, depot, goods, penalty rate, annual value.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the contract asked about and report exactly what the document says. To compare across all contracts, search for 'contract penalty annual value' and read every result. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"DepotSpecialist\",\n            \"function\": {\n                \"description\": \"Look up depots: city, manager, loading bays, opening year.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the depot asked about and report exactly what the document says. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"DepotSpecialist1\",\n            \"function\": {\n                \"description\": \"Look up depots: city, manager, loading bays, opening year.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the depot asked about and report exactly what the document says. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"IncidentSpecialist\",\n            \"function\": {\n                \"description\": \"Look up incidents: affected contract, hours late, year, cause.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the incident asked about and report exactly what the document says, including the contract reference it affected. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n        },\n        {\n            \"name\": \"CorpusSearch\",\n            \"function\": {\n                \"description\": \"Search the Meridian Logistics document store. Returns whole documents.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"query\": {\"type\": \"string\",\n                            \"description\": \"Terms to search for. Include any identifier such as D03, C-2105 or INC-4407.\"}\n                    },\n                    \"required\": [\"query\"]\n                },\n            },\n            \"class\": \"esp.eval.corpus_tool.CorpusSearch\",\n        },\n    ]\n}\n",
+  "hocon_sha256": "ed5d4f48c4c8d81f4bb1f620bf7b4b59e86bfc9f41bee78499c1f2d5a64f53a3",
+  "inputs_sha256": "053066a459c829a816c4bc8b81b7fd5694cb90fb2fc839bff4c296e77d30e555",
+  "retrieval_width": 10,
+  "attempts": 4,
+  "attempt_limit": 12,
+  "network": "4b24e8ebf466e46c",
+  "provider": "qwen",
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+  "reported_models": [
+    "Qwen2.5-0.5B-Instruct-Q4_K_M"
+  ],
+  "tokens": 2498,
+  "model_calls": 4,
+  "seconds": 41.2,
+  "expected": "J. Vasquez",
+  "correct": false,
+  "parent": {
+    "answer": "The depot manager of Meridian Logistics depot D08 is A. Okonkwo.",
+    "trace": [
+      [
+        "Coordinator"
+      ],
+      [
+        "Coordinator",
+        "DepotSpecialist"
+      ],
+      [
+        "Coordinator",
+        "DepotSpecialist",
+        "CorpusSearch"
+      ],
+      [
+        "Coordinator",
+        "DepotSpecialist"
+      ],
+      [
+        "Coordinator"
+      ]
+    ],
+    "source_hash": "cd06778520823bc3",
+    "genome_hash": "9065a7941e0c834e",
+    "hocon": "{\n    \"llm_config\": {\"class\": \"apps.web.qwen_chat.LocalQwen\", \"model_name\": \"Qwen2.5-0.5B-Instruct-Q4_K_M\"},\n    \"metadata\": {\"description\": \"ESP candidate network.\"},\n    \"max_steps\": 20,\n    \"max_execution_seconds\": 90,\n    \"tools\": [\n        {\n            \"name\": \"Coordinator\",\n            \"function\": {\n                \"description\": \"Coordinate a question about Meridian Logistics.\",\n            },\n            \"instructions\": \"You coordinate specialists to answer questions about Meridian Logistics.\\nChoose from the specialists available to you, using their descriptions to decide who can help. Questions spanning two areas need two calls: ask one, take the identifier it returns, then ask the next with that identifier.\\nThen report the answer.\\nYou have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\\nAnswer in full. Open with the answer itself in one plain sentence. Then show how it was established: each identifier followed (depot, contract, incident), what the document for each one says, and any figures combined, with the calculation written out. If the documents do not settle the question, say which part is missing instead of guessing.\",\n            \"tools\": [\"ContractSpecialist\", \"CorpusSearch\", \"DepotSpecialist\", \"DepotSpecialist1\", \"IncidentSpecialist\"],\n        },\n        {\n            \"name\": \"ContractSpecialist\",\n            \"function\": {\n                \"description\": \"Look up contracts: client, depot, goods, penalty rate, annual value.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the contract asked about and report exactly what the document says. To compare across all contracts, search for 'contract penalty annual value' and read every result. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"DepotSpecialist\",\n            \"function\": {\n                \"description\": \"Look up depots: city, manager, loading bays, opening year.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the depot asked about and report exactly what the document says. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"DepotSpecialist1\",\n            \"function\": {\n                \"description\": \"Look up depots: city, manager, loading bays, opening year.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the depot asked about and report exactly what the document says. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"IncidentSpecialist\",\n            \"function\": {\n                \"description\": \"Look up incidents: affected contract, hours late, year, cause.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"inquiry\": {\"type\": \"string\",\n                            \"description\": \"What you need from this agent.\"}\n                    },\n                    \"required\": [\"inquiry\"]\n                },\n            },\n            \"instructions\": \"Search the corpus for the incident asked about and report exactly what the document says, including the contract reference it affected. You have no knowledge of Meridian Logistics yourself, and nothing about it is in your training data. Never answer from memory and never reply that you lack access: every fact must come from your tools. If one call is not enough, call again.\",\n            \"tools\": [\"CorpusSearch\"],\n        },\n        {\n            \"name\": \"CorpusSearch\",\n            \"function\": {\n                \"description\": \"Search the Meridian Logistics document store. Returns whole documents.\",\n                \"parameters\": {\n                    \"type\": \"object\",\n                    \"properties\": {\n                        \"query\": {\"type\": \"string\",\n                            \"description\": \"Terms to search for. Include any identifier such as D03, C-2105 or INC-4407.\"}\n                    },\n                    \"required\": [\"query\"]\n                },\n            },\n            \"class\": \"esp.eval.corpus_tool.CorpusSearch\",\n        },\n    ]\n}\n",
+    "hocon_sha256": "ade1ff746078cf24c52a253db8d52f1f7785583758cb4431d62848738878ace0",
+    "inputs_sha256": "053066a459c829a816c4bc8b81b7fd5694cb90fb2fc839bff4c296e77d30e555",
+    "retrieval_width": 10,
+    "attempts": 4,
+    "attempt_limit": 12,
+    "network": "cd06778520823bc3",
+    "provider": "qwen",
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "reported_models": [
+      "Qwen2.5-0.5B-Instruct-Q4_K_M"
+    ],
+    "tokens": 2498,
+    "model_calls": 4,
+    "seconds": 40.6,
+    "expected": "J. Vasquez",
+    "correct": false
+  },
+  "proposal": {
+    "genome": "4b24e8ebf466e46c",
+    "mutation": "toggle_search",
+    "agents": 5,
+    "parent": "cd06778520823bc3",
+    "prediction": 0.8375
+  },
+  "tied": 5,
+  "seed": 20260821,
+  "question": "Who is the depot manager of Meridian Logistics depot D08?"
+}

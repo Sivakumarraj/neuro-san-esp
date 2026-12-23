@@ -1,5 +1,10 @@
 # Three-way Gemini search pilot
 
+**Checkpoint compatibility.** The December pilot used commit `2fc0fc2` at the 365-answer
+snapshot. Keep its original checkout and journals together. The local reviewer integration
+changes the worker fingerprint. Use a fresh directory for new runs with the integrated
+code. Never modify a manifest to bypass the compatibility check.
+
 This pilot asks whether predictor guidance improves held-out performance
 under the same number of network evaluations. Designer and solo are fixed
 references. The simulation exercises the pipeline on synthetic outcomes.

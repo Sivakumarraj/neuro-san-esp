@@ -101,6 +101,7 @@ class Evaluation:
         return round(sum(r.correct for r in attempted) / len(attempted), 4)
 
 
+REVIEW_OBSERVER = None
 _FACTORY = None
 _FACTORY_LOCK = threading.Lock()
 
@@ -147,8 +148,12 @@ def ask_messages(hocon_path: str, question: str) -> tuple[list[dict], float]:
     }
 
     started = time.monotonic()
-    messages = [result["response"] for result in session.streaming_chat(request)
-                if result.get("response") is not None]
+    messages = []
+    for result in session.streaming_chat(request):
+        if result.get("response") is not None:
+            messages.append(result["response"])
+            if REVIEW_OBSERVER is not None:
+                REVIEW_OBSERVER(messages[-1])
     return messages, time.monotonic() - started
 
 

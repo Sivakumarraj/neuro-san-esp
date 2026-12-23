@@ -21,3 +21,11 @@ runs
 .coverage.*
 
 .esp-python-path
+
+# Local secrets, diagnostics and private exports
+*.pem
+*.key
+debug.log
+nss_local.db*
+output/pdf/
+*.gguf

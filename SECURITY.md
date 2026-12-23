@@ -105,6 +105,11 @@ Every direct dependency is pinned exactly in `pyproject.toml`, and `requirements
 the whole runtime tree the Docker images install. Upgrades are deliberate commits that re-run
 `make validate`.
 
+- **Release blocker on 23 December 2026.** The runtime pins Pillow 13.0.0.
+  [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) affects ImageMath.
+  No patched release was listed at review time. The application does not call ImageMath
+  directly. Keep the dependency audit blocking. Before release, update both pins,
+  regenerate the lock and rerun the audit, report tests and container checks.
 - **JSON serialization.** The old runtime pinned orjson 3.12.0 through
   langgraph-sdk 0.4.6 and langsmith 0.14.1. To address PYSEC-2026-4403 through
   PYSEC-2026-4406, both the project and the image lock pin langgraph-sdk 0.4.17,

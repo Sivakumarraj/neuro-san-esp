@@ -6,6 +6,47 @@ The historical regression checks compare published figures with committed logs
 [FINDINGS.md](FINDINGS.md) has the failure analysis,
 and [DESIGN.md](DESIGN.md) how each part works.
 
+## Local network checks
+
+On 20 December 2026 the Linux CPU run used Python 3.12, Neuro-SAN 0.7.5 and llama-cpp-python 0.3.38.
+[Search](../results/verification/2026-12-20/search.json) generated 188 distinct structural
+proposals from a requested 200 with seed 20260821. The token predictor was gated out.
+Five designs tied at 0.8375. This is a prediction on historical data.
+
+A Chromium [paired run](../results/verification/2026-12-20/pair.json) on T01 selected
+`4b24e8ebf466e46c` and parent `cd06778520823bc3`. Both answered A. Okonkwo instead of J. Vasquez.
+The separate [proposal](../results/verification/2026-12-20/genome.json) and
+[parent](../results/verification/2026-12-20/parent.json) browser runs each used four calls and 2,498 tokens.
+Their exported HOCON files passed Neuro-SAN validation and matched the digests in the reports.
+Both took the same Coordinator, DepotSpecialist and CorpusSearch path despite the different files.
+
+The [local study](../results/verification/2026-12-20/study.json) tested a single additional question,
+F01, asking for D03 loading bays. It used six allowed attempts per network and 16 calls in total.
+The correct answer was six. Each configuration ran once.
+
+| Selection | Graded correct | Calls | Tokens |
+| --- | --- | --- | --- |
+| First ranked | No | 4 | 2,579 |
+| Parent | No | 4 | 2,579 |
+| Uniform random | Yes | 4 | 2,358 |
+| Designer | No | 4 | 2,226 |
+
+These examples test execution and identity. They provide no estimate of savings on new domains.
+The Qwen adapter uses a custom chat prompt. This tiny local model can ignore tools or invent facts.
+No cloud credential, hosted deployment or paid search was tested here.
+
+The [FLAN rerun](../results/verification/2026-12-20/reader.json) used 51 additional calls.
+Best match, top three and linked retrieval scored 2, 1 and 11 out of 17 respectively.
+These are separate single-reader measurements.
+
+The [offline replay](../results/verification/2026-12-20/replay.json) used 20 orderings and five folds.
+Failure-directed, uniform and random selection all scored 260/260 on the 13 complete tasks.
+On the 16 Designer-answered tasks they scored 266/320, 266/320 and 274/320.
+These repeated observations share questions. They are not 320 independent trials.
+The standalone penalty verifier passed 62 checks across three worlds.
+Regenerate the full archive with `python scripts/repair_experiment.py benchmark`.
+The committed replay summary omits per-fold rows and the separate output repair experiment.
+
 ## Linked local reader
 
 On 15 December 2026, [51 local calls](../results/verification/2026-12-15-linked.json)
