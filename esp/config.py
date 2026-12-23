@@ -88,6 +88,8 @@ def llm_config(model: str) -> dict[str, str]:
     stops neuro-san resolving it (`claude-sonnet` would reach Anthropic as-is)
     and drops the entry's output-token limit.
     """
+    if model == "Qwen2.5-0.5B-Instruct-Q4_K_M":
+        return {"class": "apps.web.qwen_chat.LocalQwen", "model_name": model}
     provider = provider_for(model)
     if provider == "openrouter" and model.count("/") >= 2:
         # ESP's provider prefix selects the driver. The API expects vendor/model.

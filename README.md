@@ -1,11 +1,213 @@
-# neuro-san-esp
+# Neuro-SAN ESP
 
-**A fitness function for [neuro-san](https://github.com/cognizant-ai-lab/neuro-san) agent
-networks, and an evolutionary search that uses it.**
+Compare [Neuro-SAN](https://github.com/cognizant-ai-lab/neuro-san) agent networks under a fixed
+evaluation budget. ESP measures candidate networks, uses a predictor to rank mutations and tests
+the selected networks on questions held back from search.
 
 [![ci](https://github.com/Sivakumarraj/neuro-san-esp/actions/workflows/ci.yml/badge.svg)](https://github.com/Sivakumarraj/neuro-san-esp/actions/workflows/ci.yml)
 [![python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
+
+**Research candidate.** [Pillow advisory and release blocker](SECURITY.md#dependencies-and-known-advisories)
+
+The live Gemini study has no held-out scores yet. In simulation,
+random search scored 49/60 and both evolutionary methods scored 48/60. The two evolutionary
+methods selected identical finalists for all three seeds.
+
+[Quick start](#quick-start) · [Architecture](#architecture) · [Live study](#live-study) ·
+[Review guide](docs/SUBMISSION.md) · [Release criteria](docs/RELEASE-CRITERIA.md)
+
+## Try the offline demo
+
+Open [site/index.html](site/index.html) from a local checkout to replay 40 historical question pairs.
+No installation or API key is required. The replay covers an earlier comparison of two networks.
+
+| If you want to | Start here |
+| --- | --- |
+| Inspect an agent graph | [Studio walkthrough](docs/SUBMISSION.md#neuro-san-studio) |
+| Reproduce the three search methods | [Simulation instructions](docs/THREE-WAY.md) |
+| Review the architecture and tradeoffs | [System design PDF](docs/ESP-System-Design.pdf) · [Word](docs/ESP-System-Design.docx) |
+| Check grading decisions | [Historical audit](docs/ANSWER-AUDIT.md) |
+| Check test and security evidence | [Verification](docs/LOCAL-VERIFICATION.md) · [Security](SECURITY.md) |
+
+### Optional local model comparison
+
+[Run the local reviewer](docs/REVIEWER.md#local-network-comparison) to compare a generated
+network with its parent. The first launch downloads Qwen weights and installs dependencies.
+This separate study uses a local model and does not contribute to the Gemini pilot.
+
+## Quick start
+
+Python 3.12+. The installation downloads dependencies. The following verification and
+replay commands use local data and require no API key.
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+
+make validate    # lint, docs, HOCON validator, the full suite, an offline search
+make offline     # phases B and C: breed and rank candidates, zero LLM calls
+make route       # the per-question router, fitted on select, judged on judge
+make uncertainty # whether two runs agree, as a gate and as a flag, from the committed logs
+make holdout     # select on half the questions, judge on the other half
+```
+
+### Windows PowerShell without Make
+
+From the checkout root, use a Python 3.12 environment. The installation needs
+package access. Search and replay use local evidence and need no provider key.
+
+```powershell
+py -3.12 -m venv .venv
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install -e ".[dev]"
+$env:PYTHONPATH = $PWD.Path
+$env:ESP_NO_DOTENV = "1"
+& $python scripts/offline_search.py --cache tests/fixtures/cache --pool 200
+$env:ESP_WEB_HOST = "127.0.0.1"
+$env:ESP_WEB_REPLAY_ONLY = "1"
+& $python apps/web/serve.py
+```
+
+Open [the local replay](http://127.0.0.1:7860). Stop it with Ctrl+C.
+For [Studio](docs/SUBMISSION.md#neuro-san-studio), use the same PowerShell session.
+For Make targets, use a separate Linux or WSL environment.
+
+The container installs `requirements.lock` into a separate runtime environment.
+Use the developer install above for Studio. Its gTTS dependency requires a
+different Click version from the runtime lock.
+
+`make offline` trains the Predictor on the 12 committed measurements in
+`tests/fixtures/cache/` and evolves against them.
+
+To inspect the historical Designer–ESP comparison in a browser, start the
+replay-only server and open `http://localhost:7860`:
+
+```bash
+ESP_WEB_REPLAY_ONLY=1 python apps/web/serve.py
+```
+
+The replay displays scores, missing trials, recorded answers, tokens and cost
+from the committed artifacts. It needs no key and exposes no live model routes.
+
+See the [reviewer guide](docs/SUBMISSION.md) for the standalone website, the
+Neuro-SAN Studio walkthrough, and the evidence behind each comparison.
+
+### With a key
+
+Choose a provider by setting `ESP_PROVIDER` in your local `.env`. Set the matching key there
+or through your shell's secret store. If you also set `ESP_DEFAULT_MODEL`, use a model from
+the same provider. Existing shell variables take precedence over values in `.env`.
+
+| Provider | `ESP_PROVIDER` | Key variable | Additional install |
+| --- | --- | --- | --- |
+| OpenAI / GPT | `openai` | `OPENAI_API_KEY` | Included |
+| Anthropic / Claude | `anthropic` | `ANTHROPIC_API_KEY` | Included |
+| Google / Gemini | `gemini` | `GOOGLE_API_KEY` | Included |
+| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `pip install -e ".[openrouter]"` |
+
+The Web app also supports an invited reviewer mode where each visitor enters
+their own Gemini, OpenAI, Anthropic or OpenRouter key for one question. Enable
+it with `ESP_WEB_BYOK=1` and a private `ESP_WEB_TOKEN`. See the
+[reviewer deployment setup](deploy/huggingface/README.md#reviewer-keys).
+
+```bash
+cp -n .env.example .env   # edit locally; .env is gitignored
+make check-key            # asks the provider whether the key works
+make smoke                # four questions to the served network, end to end
+```
+
+`make smoke` makes live model calls. Their cost depends on the selected model and provider.
+Use `make all-four` to replay the historical comparison from committed measurements.
+
+`make smoke` and the web page (`python apps/web/serve.py`) serve **`2cc4` with its Researcher
+promoted**, at the 10 documents a search it was judged with. On a provider other than OpenAI
+its models move rung for rung, and the page says that score has not been measured there.
+`ESP_SERVE=fitness` serves the best network on the 17 built-in questions instead, which is what
+a deployment running its own search wants.
+
+To measure your own network, give it a HOCON path or manifest name and a JSON Lines file of
+`{"question", "answer"}`:
+
+```bash
+make measure NETWORK=registries/my_network.hocon TASKS=my_questions.jsonl
+```
+
+A search needs a measured population first. There are two ways to get one. **They are
+alternatives, not steps; run one, not both.**
+
+```bash
+make baseline             # A: measure the three seed networks on your provider
+```
+
+```bash
+python scripts/adopt_measurements.py   # B: adopt the committed Gemini measurements
+```
+
+> **If a run ever reports `acc=0.00 tok=0 (cached)`**, an earlier run wrote zeros before the
+> key worked. `tok=0` means no model was called. `rm -rf .esp-cache` and run the preflight
+> again.
+
+[docs/GUIDE.md](docs/GUIDE.md) covers providers and models, the preflight, what a run costs,
+the web page, the accelerator UI, and running the optimizer as a service.
+
+## Live study
+
+Gemini 3.5 Flash Lite snapshot from 22 December 2026. The three searches each evaluate eight
+shared starting networks and four additional candidates. After search, the three finalists
+and two fixed controls face the same 20 held-out questions per seed.
+
+**365 search responses saved across three seeds. No held-out results yet.**
+The pilot compares independent random search, unguided evolution and
+predictor-guided ESP. Designer and solo are fixed baselines. Each search
+gets the same number of candidate evaluations. Actual model usage varies.
+
+| Seed | Saved responses | Reported model calls | Reported tokens |
+| --- | --- | --- | --- |
+| 42 | 115 | 863 | 403,613 |
+| 43 | 131 | 898 | 463,991 |
+| 44 | 119 | 872 | 407,361 |
+| Total | 365 | 2,633 | 1,274,965 |
+
+All three runs reached a quota wait at this snapshot. The counts cover
+successful responses only. Failed attempts may also consume quota.
+Recovery rules changed after 137 and 219 responses. The
+[experiment protocol](docs/THREE-WAY.md) documents both changes.
+No live winner has been established.
+
+The [offline simulation](docs/pilot-reconciled.json) repeats the same 20 questions across
+three seeds. Its 60 observations per method cover 20 distinct questions. Equal candidate
+counts can still incur different model usage.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C[Provider, corpus, task split and budget] --> G[Candidate graph and HOCON]
+    G --> E[Neuro-SAN evaluator]
+    E --> M[Answers, usage and run records]
+    M --> P[Surrogate and fitness]
+    P --> S[Mutation and candidate selection]
+    S --> G
+    S --> H[Held-out comparison]
+    H --> R[Recorded Web replay]
+    G --> T[Studio graph browser]
+```
+
+The paid or free-tier evaluation path calls the selected model through
+Neuro-SAN. The offline search uses stored measurements, and the replay presents
+saved results. See [the design notes](docs/DESIGN.md) for the search operators
+and fitness.
+
+**Predictor and prescription.** Gradient-boosted regressors learn measured
+outcomes from graph features such as agent count, depth, branching, search
+access and model tiers. The accuracy predictor passes the shuffled-target
+check on the committed sample. The token predictor fails that check and its
+predictions are excluded from ranking. Prescription in the evolutionary loop
+is graph mutation followed by selection under predicted fitness. A separate
+learned per-question Prescriptor did not pass its held-out test.
+
+## Search design
 
 Neuro-SAN runs agent networks, Studio helps design and inspect them, and ESP searches for
 configurations worth measuring. The Studio Designer supplies a starting point. Cognizant's
@@ -28,42 +230,167 @@ with seven mutation operators plus Pareto-front selection. In shape it is nearer
 A learned Prescriptor is built for one decision, which of four measured networks answers each
 question, and [it did not pass its test](#a-learned-prescriptor-question-by-question).
 
-## Live Gemini pilot · 22 December 2026
+## How it works
 
-**365 search responses saved across three seeds. No held-out results yet.**
-The pilot compares independent random search, unguided evolution and
-predictor-guided ESP. Designer and solo are fixed baselines. Each search
-gets the same number of candidate evaluations. Actual model usage varies.
+```mermaid
+flowchart LR
+    subgraph World["Generated test world"]
+        Docs["124 documents"]
+        Q["Question sets<br/>17 · bank 250 · select 60 · judge 200"]
+    end
 
-| Seed | Saved responses | Reported model calls | Reported tokens |
-| --- | --- | --- | --- |
-| 42 | 115 | 863 | 403,613 |
-| 43 | 131 | 898 | 463,991 |
-| 44 | 119 | 872 | 407,361 |
-| Total | 365 | 2,633 | 1,274,965 |
+    subgraph Search["ESP search"]
+        Seeds["Phase A<br/>seed networks, measured"]
+        Pred["Phase B<br/>Predictor per objective"]
+        Breed["Phase C<br/>mutate + rank, zero calls"]
+        Pay["Phase D<br/>measure the elite"]
+        Seeds --> Pred --> Breed --> Pay --> Pred
+    end
 
-All three runs reached a quota wait at this snapshot. The counts cover
-successful responses only. Failed attempts may also consume quota.
-Recovery rules changed after 137 and 219 responses. The
-[experiment protocol](docs/THREE-WAY.md) documents both changes.
-No live winner has been established.
+    subgraph Measure["Measurement"]
+        Net["neuro-san network"] --> Score["accuracy · tokens · agents<br/>→ fitness"]
+    end
 
-In the [offline simulation](docs/pilot-reconciled.json), random search
-scored 49/60 and both evolutionary methods scored 48/60. They selected
-the same finalists on all three seeds. The same 20 questions recur across
-seeds. These synthetic scores are separate from the live pilot.
+    Q --> Net
+    Docs --> Net
+    Seeds --> Net
+    Pay --> Net
+    Score --> Pred
 
-## Review the candidate offline
+    Score --> Out["Web page · accelerator UI<br/>service · reports"]
+```
 
-Open the [recorded demo](site/index.html) locally or run
-`python -m scripts.esp_cli demo` from an installed checkout. No key is needed.
-The [verification record](docs/LOCAL-VERIFICATION.md) covers the earlier
-engineering checks. See the [release criteria](docs/RELEASE-CRITERIA.md)
-for outstanding validation.
+- **A candidate is a neuro-san network.** Each one is an `agent_network_definition` plus a
+  model per agent, so whatever the search produces runs as an ordinary neuro-san network.
+- **The test world is generated.** Meridian Logistics has 24 depots, 40 contracts and 60
+  incidents in 124 documents, invented so no model can answer from memory, with answers that
+  are correct by construction. Search over it is a deterministic coded tool, so a score
+  measures the topology, not a retrieval layer that drifts.
+- **Fitness is a fixed formula over measured or predicted outcomes**, never learned:
 
-The [114-answer audit](docs/ANSWER-AUDIT.md) preserves every original
-verdict. Retrospective review credited 34/40 fresh answers for each network.
-The following archive studies used different protocols.
+  ```text
+  fitness = accuracy − 0.06 · min(tokens / 300000, 1) − 0.02 · (agents / 9)
+  ```
+
+- **The Predictor is one gradient-boosted regressor per outcome** (accuracy, tokens), trained
+  on thirteen structural features. An objective that does not beat its own permutation null is
+  left out of the ranking; token cost currently does not.
+- **Every paid run is capped and resumable.** A run stops at its dollar cap, appends every
+  chunk to its log as it lands, and resumes where it stopped.
+
+[docs/DESIGN.md](docs/DESIGN.md) explains every part: the genome, the seven operators, the
+validity gate, what the Predictor is and is not, and the service.
+
+## Limitations
+
+- **One task domain.** Every question comes from the same generated world, so what is measured
+  is stability across questions, not transfer to a new domain.
+- **The baseline is the designer's shape, not its output.** `designer_shaped` is written by hand
+  to the designer's rules (one coordinator, a specialist per kind of record). The networks
+  neuro-san-studio's designer generates also carry its AAOSA instructions, which this one does
+  not. A network the designer itself generated for these questions has not been measured.
+- **One generation of search on the held-out run.** `2cc4` is the best of eight children of a
+  hand-written seed, judged on 100 questions twice. A longer search and more repeats would
+  tighten the error on the accuracy gap.
+- **The paid result does not test the Predictor.** Every child in the paid search was measured;
+  none was ranked by the Predictor first. Offline it picks the best of three unseen networks
+  62% of the time against 33% by chance, which is level with simply picking the network with
+  the most agents.
+- **The learned Prescriptor did not earn its place.** Evolved against the Predictor to choose
+  among four measured networks per question, it was not significantly more accurate than the
+  best single network, and cost more ([docs/PRESCRIPTOR.md](docs/PRESCRIPTOR.md)). The networks
+  themselves are still found by mutation and selection.
+- **Shape is not the whole network.** Two children with the same shape scored 54 and 48 of 60
+  on select because their instructions differ, and the Predictor sees only shape.
+- **Few models measured.** The search ran on `gemini-3.1-flash-lite` and the head-to-heads on
+  `gpt-5.4-nano`, with `gpt-5.4-mini` or `gpt-4o-mini` only on the agents that read documents.
+- **One question world for the calculator too.** Its gain is on Meridian's totals and penalty
+  sums; on questions with less arithmetic it would have less to fix.
+- **A free Gemini key cannot fund a search.** The free tier caps requests per day for each
+  model: 500 on the flash-lite models, and about 20 on `gemini-3.5-flash`. A candidate costs
+  about 165 requests, so a day buys three flash-lite candidates and not one on the stronger
+  model. That is why the Gemini search is one generation deep
+  ([FINDINGS.md](docs/FINDINGS.md)).
+- **Model calls are counted only in the replication.** Runs record neuro-san's count of model
+  calls beside tokens, but every run before the replication predates that.
+- **40 fresh questions.** The replication beats the designer's shape significantly, but its
+  edge over the model control (7 questions against 1) needs more questions to be significant.
+- **Not novel as an idea.** AgentSquare (ICLR 2025) also uses a performance predictor to search
+  agent designs. What is new here is doing it for neuro-san, which has no fitness function.
+
+## Repository layout
+
+| Path | What lives there |
+| --- | --- |
+| `esp/genome/` | The genome: neuro-san network definitions, the seven mutation operators, three seed networks |
+| `esp/eval/` | The world, the question sets, the runner, the scorer, model failover |
+| `esp/surrogate/` | The Predictor and its quality reporting |
+| `esp/evolve/` | The ESP loop, the paid head-to-head, its networks and the held-out winner |
+| `esp/service/` | The loop as an interruptible service, and the evaluator's tools |
+| `esp/measure.py` | Measure any neuro-san network on any question file |
+| `esp/route.py` | Route each question to the cheap or the strong network |
+| `esp/all_four.py` | The all-four test of docs/ALL-FOUR.md: the choice on select, then the held-out verdict |
+| `esp/prescriptor.py`, `esp/nsga2.py` | The Prescriptor: a neural network from a question to a network, evolved with NSGA-II against the Predictor |
+| `esp/prescription.py` | The Prescriptor test of docs/PRESCRIPTOR.md: fitted on select, judged on judge and fresh |
+| `esp/eval/calculator_tool.py` | The calculator CodedTool: arithmetic parsed, never evaluated |
+| `esp/same_model.py` | The same-model test of docs/SAME-MODEL.md, checked against its plan |
+| `esp/uncertainty.py` | Whether two runs agree, as a gate in front of the strong network and as a flag |
+| `esp/autopsy.py` | Every wrong penalty answer checked against the world's own hours and rates |
+| `esp/trace.py` | One run taken apart by agent: each agent's own usage and what it said |
+| `esp/report/` | The PDFs and the figures |
+| `apps/web/` | The browser front end: ask the served network, measure networks |
+| `apps/optimizer/` | One optimizer wake, runnable by hand or from any scheduler |
+| `registries/` | neuro-san manifests for the optimizer and the evaluator |
+| `scripts/` | Command-line entry points behind the make targets |
+| `tests/` | The suite, and the committed measurements in `tests/fixtures/cache/` |
+| `results/` | Paid-run logs, run history, held-out bank reports and figures |
+
+## Testing
+
+```bash
+make validate      # lint, docs, HOCON validator, the full suite, an offline search
+make verify        # a real neuro-san server firing the optimizer on its schedule
+make figures       # every Predictor figure, regenerated from committed data
+make cost-report   # every network in tokens and in dollars
+make pool REHEARSE=1   # the paid pool benchmark end to end against a simulated provider, $0
+```
+
+The suite re-derives every question's answer from the documents, checks the registries against
+contract tests, runs the experiment end to end against a fake provider, rebuilds the served
+network and checks it is the one the logs measured, and fails if this README or
+[docs/RESULTS.md](docs/RESULTS.md) disagrees with the committed measurements. CI runs the same
+checks on Python 3.12 and 3.13. Transcripts of real runs are in `docs/proofs/`.
+
+## Documentation
+
+| | |
+| --- | --- |
+| [docs/REPORT.md](docs/REPORT.md) | How it works end to end, with diagrams and charts from the logs |
+| [docs/RESULTS.md](docs/RESULTS.md) | Every measured result, the paid stages, and how to reproduce them |
+| [docs/DESIGN.md](docs/DESIGN.md) | How the search works, part by part |
+| [docs/GUIDE.md](docs/GUIDE.md) | Running it: providers, web page, accelerator UI, service |
+| [docs/FINDINGS.md](docs/FINDINGS.md) | Measurements, failure analysis, prior art |
+| [SERVING.md](SERVING.md) | Deployment, state, budget and the security model |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup and checks |
+| [SECURITY.md](SECURITY.md) | Keys, the public page, dependencies, reporting a vulnerability |
+
+**Older reports.** The legacy PDFs listed below were written before the held-out result, and this README
+and [docs/RESULTS.md](docs/RESULTS.md) supersede them. The
+[Beginner's guide](docs/neuro-san-esp-Beginner-Guide.pdf), the
+[Primer](docs/neuro-san-esp-Primer.pdf) and the [Dossier](docs/neuro-san-esp-Dossier.pdf) were
+written in September from the 17-question Gemini search. Their "0.94 against 0.82" is a score on
+the questions the network was chosen on; on held-out questions that network tied the designer.
+The [Paid runs](docs/neuro-san-esp-Paid-Runs.pdf) PDF covers stages 0 to 5 only. The Dossier
+and the Paid runs PDF were built before the token correction, so their token and dollar figures
+are twice the real ones; the Beginner's guide and the Primer are rebuilt with it.
+
+Built on [neuro-san](https://github.com/cognizant-ai-lab/neuro-san) by Cognizant AI Lab.
+Licensed under Apache 2.0.
+
+## Research archive
+
+<details>
+<summary>Earlier experiments, historical costs and reproduction notes</summary>
 
 ## Failure-directed repair · offline experiment
 
@@ -122,7 +449,7 @@ The earlier Windows run exercised search, replay and Studio without a provider k
 [Verification notes](docs/proofs/2026-12-13.md) and
 [the result record](results/verification/2026-12-13.json) separate the latest
 checks from paid experiments. The newest recorded live comparison remains
-[30 November](#latest-live-readings-gemini-free-tier).
+[30 November](#archived-live-readings-gemini-free-tier).
 
 | Check | Observed result |
 | --- | --- |
@@ -137,41 +464,13 @@ checks from paid experiments. The newest recorded live comparison remains
 storage. A new provider comparison, container verification and hosted load testing
 remain open. No new accuracy, cost saving or winning topology follows from this run.
 
-## Architecture
-
-```mermaid
-flowchart LR
-    C[Provider, corpus, task split and budget] --> G[Candidate graph and HOCON]
-    G --> E[Neuro-SAN evaluator]
-    E --> M[Answers, usage and run records]
-    M --> P[Surrogate and fitness]
-    P --> S[Mutation and candidate selection]
-    S --> G
-    S --> H[Held-out comparison]
-    H --> R[Recorded Web replay]
-    G --> T[Studio graph browser]
-```
-
-The paid or free-tier evaluation path calls the selected model through
-Neuro-SAN. The offline search uses stored measurements, and the replay presents
-saved results. See [the design notes](docs/DESIGN.md) for the search operators
-and fitness.
-
-**Predictor and prescription.** Gradient-boosted regressors learn measured
-outcomes from graph features such as agent count, depth, branching, search
-access and model tiers. The accuracy predictor passes the shuffled-target
-check on the committed sample. The token predictor fails that check and its
-predictions are excluded from ranking. Prescription in the evolutionary loop
-is graph mutation followed by selection under predicted fitness. A separate
-learned per-question Prescriptor did not pass its held-out test.
-
 ## Start here for technical review
 
 - Follow the [reviewer guide](docs/SUBMISSION.md) to open the recorded comparison and browse the
   registered networks in Studio. The replay does not require a provider key.
   It pairs all 200 planned trials by question and repeat. Select **Show only
   different outcomes or missing replies** to inspect disagreements.
-- See the [latest live readings](#latest-live-readings-gemini-free-tier) for the matched
+- See the [archived live readings](#archived-live-readings-gemini-free-tier) for the matched
   Designer and `2cc4` comparison on Gemini 3.5 Flash-Lite, and the
   [final run and release verification](#final-run-and-release-verification-november-30-2026)
   for the completed engineering checks and remaining gates.
@@ -181,7 +480,7 @@ learned per-question Prescriptor did not pass its held-out test.
 - Use `make validate` for the offline release checks. Keep a new live experiment in a separate
   output directory and preserve its run manifest, raw results, and stop reason.
 
-## Latest live readings (Gemini Free tier)
+## Archived live readings (Gemini Free tier)
 
 On November 30, 2026, Designer and `2cc4` answered the same 12 held-out
 Meridian Review questions once each. All agents were configured for
@@ -566,274 +865,4 @@ so the trace shows which agent produced a wrong number and how a run's dollars s
 agents, which says what resampling only the front man's reply would cost.
 [How the trace attributes usage](docs/FINDINGS.md#inside-a-run-the-penalty-questions).
 
-## How it works
-
-```mermaid
-flowchart LR
-    subgraph World["Generated test world"]
-        Docs["124 documents"]
-        Q["Question sets<br/>17 · bank 250 · select 60 · judge 200"]
-    end
-
-    subgraph Search["ESP search"]
-        Seeds["Phase A<br/>seed networks, measured"]
-        Pred["Phase B<br/>Predictor per objective"]
-        Breed["Phase C<br/>mutate + rank, zero calls"]
-        Pay["Phase D<br/>measure the elite"]
-        Seeds --> Pred --> Breed --> Pay --> Pred
-    end
-
-    subgraph Measure["Measurement"]
-        Net["neuro-san network"] --> Score["accuracy · tokens · agents<br/>→ fitness"]
-    end
-
-    Q --> Net
-    Docs --> Net
-    Seeds --> Net
-    Pay --> Net
-    Score --> Pred
-
-    Score --> Out["Web page · accelerator UI<br/>service · reports"]
-```
-
-- **A candidate is a neuro-san network.** Each one is an `agent_network_definition` plus a
-  model per agent, so whatever the search produces runs as an ordinary neuro-san network.
-- **The test world is generated.** Meridian Logistics has 24 depots, 40 contracts and 60
-  incidents in 124 documents, invented so no model can answer from memory, with answers that
-  are correct by construction. Search over it is a deterministic coded tool, so a score
-  measures the topology, not a retrieval layer that drifts.
-- **Fitness is a fixed formula over measured or predicted outcomes**, never learned:
-
-  ```text
-  fitness = accuracy − 0.06 · min(tokens / 300000, 1) − 0.02 · (agents / 9)
-  ```
-
-- **The Predictor is one gradient-boosted regressor per outcome** (accuracy, tokens), trained
-  on thirteen structural features. An objective that does not beat its own permutation null is
-  left out of the ranking; token cost currently does not.
-- **Every paid run is capped and resumable.** A run stops at its dollar cap, appends every
-  chunk to its log as it lands, and resumes where it stopped.
-
-[docs/DESIGN.md](docs/DESIGN.md) explains every part: the genome, the seven operators, the
-validity gate, what the Predictor is and is not, and the service.
-
-## Quick start
-
-Python 3.12+. The installation downloads dependencies. The following verification and
-replay commands use local data and require no API key.
-
-```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-
-make validate    # lint, docs, HOCON validator, the full suite, an offline search
-make offline     # phases B and C: breed and rank candidates, zero LLM calls
-make route       # the per-question router, fitted on select, judged on judge
-make uncertainty # whether two runs agree, as a gate and as a flag, from the committed logs
-make holdout     # select on half the questions, judge on the other half
-```
-
-### Windows PowerShell without Make
-
-From the checkout root, use a Python 3.12 environment. The installation needs
-package access. Search and replay use local evidence and need no provider key.
-
-```powershell
-py -3.12 -m venv .venv
-$python = ".\.venv\Scripts\python.exe"
-& $python -m pip install -e ".[dev]"
-$env:PYTHONPATH = $PWD.Path
-$env:ESP_NO_DOTENV = "1"
-& $python scripts/offline_search.py --cache tests/fixtures/cache --pool 200
-$env:ESP_WEB_HOST = "127.0.0.1"
-$env:ESP_WEB_REPLAY_ONLY = "1"
-& $python apps/web/serve.py
-```
-
-Open [the local replay](http://127.0.0.1:7860). Stop it with Ctrl+C.
-For [Studio](docs/SUBMISSION.md#neuro-san-studio), use the same PowerShell session.
-For Make targets, use a separate Linux or WSL environment.
-
-The container installs `requirements.lock` into a separate runtime environment.
-Use the developer install above for Studio. Its gTTS dependency requires a
-different Click version from the runtime lock.
-
-`make offline` trains the Predictor on the 12 committed measurements in
-`tests/fixtures/cache/` and evolves against them.
-
-To inspect the historical Designer–ESP comparison in a browser, start the
-replay-only server and open `http://localhost:7860`:
-
-```bash
-ESP_WEB_REPLAY_ONLY=1 python apps/web/serve.py
-```
-
-The replay displays scores, missing trials, recorded answers, tokens and cost
-from the committed artifacts. It needs no key and exposes no live model routes.
-
-See the [reviewer guide](docs/SUBMISSION.md) for the standalone website, the
-Neuro-SAN Studio walkthrough, and the evidence behind each comparison.
-
-### With a key
-
-Choose a provider by setting `ESP_PROVIDER` in your local `.env`. Set the matching key there
-or through your shell's secret store. If you also set `ESP_DEFAULT_MODEL`, use a model from
-the same provider. Existing shell variables take precedence over values in `.env`.
-
-| Provider | `ESP_PROVIDER` | Key variable | Additional install |
-| --- | --- | --- | --- |
-| OpenAI / GPT | `openai` | `OPENAI_API_KEY` | Included |
-| Anthropic / Claude | `anthropic` | `ANTHROPIC_API_KEY` | Included |
-| Google / Gemini | `gemini` | `GOOGLE_API_KEY` | Included |
-| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `pip install -e ".[openrouter]"` |
-
-The Web app also supports an invited reviewer mode where each visitor enters
-their own Gemini, OpenAI, Anthropic or OpenRouter key for one question. Enable
-it with `ESP_WEB_BYOK=1` and a private `ESP_WEB_TOKEN`. See the
-[reviewer deployment setup](deploy/huggingface/README.md#reviewer-keys).
-
-```bash
-cp -n .env.example .env   # edit locally; .env is gitignored
-make check-key            # asks the provider whether the key works
-make smoke                # four questions to the served network, end to end
-```
-
-`make smoke` makes live model calls. Their cost depends on the selected model and provider.
-Use `make all-four` to replay the historical comparison from committed measurements.
-
-`make smoke` and the web page (`python apps/web/serve.py`) serve **`2cc4` with its Researcher
-promoted**, at the 10 documents a search it was judged with. On a provider other than OpenAI
-its models move rung for rung, and the page says that score has not been measured there.
-`ESP_SERVE=fitness` serves the best network on the 17 built-in questions instead, which is what
-a deployment running its own search wants.
-
-To measure your own network, give it a HOCON path or manifest name and a JSON Lines file of
-`{"question", "answer"}`:
-
-```bash
-make measure NETWORK=registries/my_network.hocon TASKS=my_questions.jsonl
-```
-
-A search needs a measured population first. There are two ways to get one. **They are
-alternatives, not steps; run one, not both.**
-
-```bash
-make baseline             # A: measure the three seed networks on your provider
-```
-
-```bash
-python scripts/adopt_measurements.py   # B: adopt the committed Gemini measurements
-```
-
-> **If a run ever reports `acc=0.00 tok=0 (cached)`**, an earlier run wrote zeros before the
-> key worked. `tok=0` means no model was called. `rm -rf .esp-cache` and run the preflight
-> again.
-
-[docs/GUIDE.md](docs/GUIDE.md) covers providers and models, the preflight, what a run costs,
-the web page, the accelerator UI, and running the optimizer as a service.
-
-## Limitations
-
-- **One task domain.** Every question comes from the same generated world, so what is measured
-  is stability across questions, not transfer to a new domain.
-- **The baseline is the designer's shape, not its output.** `designer_shaped` is written by hand
-  to the designer's rules (one coordinator, a specialist per kind of record). The networks
-  neuro-san-studio's designer generates also carry its AAOSA instructions, which this one does
-  not. A network the designer itself generated for these questions has not been measured.
-- **One generation of search on the held-out run.** `2cc4` is the best of eight children of a
-  hand-written seed, judged on 100 questions twice. A longer search and more repeats would
-  tighten the error on the accuracy gap.
-- **The paid result does not test the Predictor.** Every child in the paid search was measured;
-  none was ranked by the Predictor first. Offline it picks the best of three unseen networks
-  62% of the time against 33% by chance, which is level with simply picking the network with
-  the most agents.
-- **The learned Prescriptor did not earn its place.** Evolved against the Predictor to choose
-  among four measured networks per question, it was not significantly more accurate than the
-  best single network, and cost more ([docs/PRESCRIPTOR.md](docs/PRESCRIPTOR.md)). The networks
-  themselves are still found by mutation and selection.
-- **Shape is not the whole network.** Two children with the same shape scored 54 and 48 of 60
-  on select because their instructions differ, and the Predictor sees only shape.
-- **Few models measured.** The search ran on `gemini-3.1-flash-lite` and the head-to-heads on
-  `gpt-5.4-nano`, with `gpt-5.4-mini` or `gpt-4o-mini` only on the agents that read documents.
-- **One question world for the calculator too.** Its gain is on Meridian's totals and penalty
-  sums; on questions with less arithmetic it would have less to fix.
-- **A free Gemini key cannot fund a search.** The free tier caps requests per day for each
-  model: 500 on the flash-lite models, and about 20 on `gemini-3.5-flash`. A candidate costs
-  about 165 requests, so a day buys three flash-lite candidates and not one on the stronger
-  model. That is why the Gemini search is one generation deep
-  ([FINDINGS.md](docs/FINDINGS.md)).
-- **Model calls are counted only in the replication.** Runs record neuro-san's count of model
-  calls beside tokens, but every run before the replication predates that.
-- **40 fresh questions.** The replication beats the designer's shape significantly, but its
-  edge over the model control (7 questions against 1) needs more questions to be significant.
-- **Not novel as an idea.** AgentSquare (ICLR 2025) also uses a performance predictor to search
-  agent designs. What is new here is doing it for neuro-san, which has no fitness function.
-
-## Repository layout
-
-| Path | What lives there |
-| --- | --- |
-| `esp/genome/` | The genome: neuro-san network definitions, the seven mutation operators, three seed networks |
-| `esp/eval/` | The world, the question sets, the runner, the scorer, model failover |
-| `esp/surrogate/` | The Predictor and its quality reporting |
-| `esp/evolve/` | The ESP loop, the paid head-to-head, its networks and the held-out winner |
-| `esp/service/` | The loop as an interruptible service, and the evaluator's tools |
-| `esp/measure.py` | Measure any neuro-san network on any question file |
-| `esp/route.py` | Route each question to the cheap or the strong network |
-| `esp/all_four.py` | The all-four test of docs/ALL-FOUR.md: the choice on select, then the held-out verdict |
-| `esp/prescriptor.py`, `esp/nsga2.py` | The Prescriptor: a neural network from a question to a network, evolved with NSGA-II against the Predictor |
-| `esp/prescription.py` | The Prescriptor test of docs/PRESCRIPTOR.md: fitted on select, judged on judge and fresh |
-| `esp/eval/calculator_tool.py` | The calculator CodedTool: arithmetic parsed, never evaluated |
-| `esp/same_model.py` | The same-model test of docs/SAME-MODEL.md, checked against its plan |
-| `esp/uncertainty.py` | Whether two runs agree, as a gate in front of the strong network and as a flag |
-| `esp/autopsy.py` | Every wrong penalty answer checked against the world's own hours and rates |
-| `esp/trace.py` | One run taken apart by agent: each agent's own usage and what it said |
-| `esp/report/` | The PDFs and the figures |
-| `apps/web/` | The browser front end: ask the served network, measure networks |
-| `apps/optimizer/` | One optimizer wake, runnable by hand or from any scheduler |
-| `registries/` | neuro-san manifests for the optimizer and the evaluator |
-| `scripts/` | Command-line entry points behind the make targets |
-| `tests/` | The suite, and the committed measurements in `tests/fixtures/cache/` |
-| `results/` | Paid-run logs, run history, held-out bank reports and figures |
-
-## Testing
-
-```bash
-make validate      # lint, docs, HOCON validator, the full suite, an offline search
-make verify        # a real neuro-san server firing the optimizer on its schedule
-make figures       # every Predictor figure, regenerated from committed data
-make cost-report   # every network in tokens and in dollars
-make pool REHEARSE=1   # the paid pool benchmark end to end against a simulated provider, $0
-```
-
-The suite re-derives every question's answer from the documents, checks the registries against
-contract tests, runs the experiment end to end against a fake provider, rebuilds the served
-network and checks it is the one the logs measured, and fails if this README or
-[docs/RESULTS.md](docs/RESULTS.md) disagrees with the committed measurements. CI runs the same
-checks on Python 3.12 and 3.13. Transcripts of real runs are in `docs/proofs/`.
-
-## Documentation
-
-| | |
-| --- | --- |
-| [docs/REPORT.md](docs/REPORT.md) | How it works end to end, with diagrams and charts from the logs |
-| [docs/RESULTS.md](docs/RESULTS.md) | Every measured result, the paid stages, and how to reproduce them |
-| [docs/DESIGN.md](docs/DESIGN.md) | How the search works, part by part |
-| [docs/GUIDE.md](docs/GUIDE.md) | Running it: providers, web page, accelerator UI, service |
-| [docs/FINDINGS.md](docs/FINDINGS.md) | Measurements, failure analysis, prior art |
-| [SERVING.md](SERVING.md) | Deployment, state, budget and the security model |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup and checks |
-| [SECURITY.md](SECURITY.md) | Keys, the public page, dependencies, reporting a vulnerability |
-
-**Older reports.** The PDFs in `docs/` were written before the held-out result, and this README
-and [docs/RESULTS.md](docs/RESULTS.md) supersede them. The
-[Beginner's guide](docs/neuro-san-esp-Beginner-Guide.pdf), the
-[Primer](docs/neuro-san-esp-Primer.pdf) and the [Dossier](docs/neuro-san-esp-Dossier.pdf) were
-written in September from the 17-question Gemini search. Their "0.94 against 0.82" is a score on
-the questions the network was chosen on; on held-out questions that network tied the designer.
-The [Paid runs](docs/neuro-san-esp-Paid-Runs.pdf) PDF covers stages 0 to 5 only. The Dossier
-and the Paid runs PDF were built before the token correction, so their token and dollar figures
-are twice the real ones; the Beginner's guide and the Primer are rebuilt with it.
-
-Built on [neuro-san](https://github.com/cognizant-ai-lab/neuro-san) by Cognizant AI Lab.
-Licensed under Apache 2.0.
+</details>

@@ -1,5 +1,16 @@
 # Neuro-SAN ESP reviewer guide
 
+## Design review · 23 December 2026
+
+[System design PDF](ESP-System-Design.pdf) · [Editable Word document](ESP-System-Design.docx) ·
+[Experiment protocol](THREE-WAY.md)
+
+Does predictor guidance improve the selected network? In simulation, random
+search scored 49/60 and both evolutionary methods scored 48/60. The live
+Gemini pilot has 365 saved search answers and **zero held-out answers**.
+The 2,633 reported calls cover successful answers only. No live winner or
+cost advantage has been established.
+
 ESP evaluates Neuro-SAN agent networks and searches for configurations worth
 testing under an evaluation budget. Neuro-SAN executes the networks. Studio
 shows their graphs and provides a chat interface. ESP records accuracy,

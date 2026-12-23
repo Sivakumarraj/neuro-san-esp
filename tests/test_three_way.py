@@ -200,3 +200,21 @@ def test_seed_inference_drops_ties_and_adjusts_family():
     assert results["wins"]["decisive"] == 8
     assert results["wins"]["p_holm"] == pytest.approx(2 * 2 / 256)
     assert results["wins"]["win_fraction_95"][1] == 1
+
+
+def test_review_limits_do_not_change_the_frozen_candidate_worker(monkeypatch):
+    from types import SimpleNamespace
+
+    sent = []
+
+    def capture(command, **kwargs):
+        sent.append((json.loads(kwargs["input"]), kwargs["env"]["ESP_ATTEMPT_CAP"]))
+        return SimpleNamespace(returncode=0, stdout='{"status":"quota"}')
+
+    monkeypatch.setattr(pilot.byok.subprocess, "run", capture)
+    pilot.byok.ask("gemini", "dummy", "digest", "question", candidate={"a": 1})
+    pilot.byok.ask("gemini", "dummy", "designer", "question", limit=5)
+    assert sent[0][0]["candidate"] == {"a": 1}
+    assert sent[0][1] == "0"
+    assert "candidate" not in sent[1][0]
+    assert sent[1][1] == "5"

@@ -49,7 +49,8 @@ footer{margin-top:1.6rem;border-top:1px solid var(--line);padding-top:1rem}
 <label>Experiment<select id="provider" disabled></select></label>
 <div id="cloud" hidden>
 <label>Network<select id="network"><option value="2cc4">2cc4 &middot; Selected network</option><option value="designer">Designer &middot; Baseline</option></select></label>
-<label>Your API key<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+<label>ESP attempt limit (1–12)<input id="limit" type="number" min="1" max="12" value="12" required></label>
+<label id="credential">Your API key<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
 </div>
 <label id="local" hidden>Retrieval<select id="width"><option value="1">Best match</option><option value="3">Top three</option><option value="linked">Follow record links (experimental)</option></select></label>
 <div id="ask" hidden>
@@ -66,6 +67,7 @@ footer{margin-top:1.6rem;border-top:1px solid var(--line);padding-top:1rem}
 <div id="result" hidden>
 <p id="answer"></p><p id="reference"></p><p id="stats"></p><small id="details"></small>
 <a id="save" download="esp-run.json">Download run data</a>
+<p><a id="export" hidden download="network.hocon">Download executed network</a></p>
 </div>
 </article></div>
 <footer><small>ESP proposes network designs. Neuro-SAN runs them. The recorded comparison uses historical data.
