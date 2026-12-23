@@ -29,11 +29,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: python -m pip install pip-audit==2.10.1
-      # CVE-2026-137940 is a Pillow ImageMath divide/modulo overflow. The
-      # runtime does not call Pillow ImageMath or accept crafted TIFF input.
-      # No patched Pillow release exists yet, so audit every dependency while
-      # documenting this single accepted exception.
-      - run: pip-audit --requirement requirements.lock --no-deps --progress-spinner off --ignore-vuln CVE-2026-137940
+      # Resolve direct references before scanning. OSV accepts upstream development versions.
+      - name: Audit every resolved package
+        run: |
+          pip-audit --requirement requirements.lock --strict --vulnerability-service osv --progress-spinner off --format json --output audit.json
+          python -c "import json; deps=json.load(open('audit.json'))['dependencies']; assert any(d['name'].lower()=='pillow' and d['version']=='13.1.0.dev0' for d in deps); print(len(deps), 'packages audited')"
 
   test:
     runs-on: ubuntu-latest
@@ -78,5 +78,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Build static JPEG and zlib libraries for Pillow
+        shell: pwsh
+        run: |
+          vcpkg install libjpeg-turbo:x64-windows-static-md zlib:x64-windows-static-md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $root = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows-static-md'
+          "INCLUDE=$root/include" >> $env:GITHUB_ENV
+          "LIB=$root/lib" >> $env:GITHUB_ENV
       - run: pip install -e ".[dev]"
       - run: python -m pytest -q tests/test_file_lock.py tests/test_lease_and_clock.py tests/test_web.py

@@ -16,6 +16,10 @@ COPY tests/fixtures ./tests/fixtures
 
 FROM python:3.12-slim
 
+# The upstream Pillow source pin requires native headers during the build.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libjpeg62-turbo-dev zlib1g-dev libfreetype6-dev && rm -rf /var/lib/apt/lists/*
+
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
@@ -37,6 +41,7 @@ RUN --mount=type=bind,from=source,source=/app,target=/src \
     && export PIP_NO_COMPILE=1 \
     && python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
     && pip install --no-cache-dir -r requirements.lock \
+    && apt-get purge -y gcc libc6-dev libjpeg62-turbo-dev zlib1g-dev libfreetype6-dev \
     && pip install --no-cache-dir --no-deps . \
     && useradd -m -u 1000 user \
     && mkdir -p /app/state /app/.esp-networks \

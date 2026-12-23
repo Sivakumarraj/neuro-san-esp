@@ -58,7 +58,7 @@ def declared() -> set[str]:
         requirements.extend(extra)
     names = set()
     for requirement in requirements:
-        for separator in (">=", "==", "<", ">", "~=", "["):
+        for separator in (" @ ", ">=", "==", "<", ">", "~=", "["):
             requirement = requirement.split(separator)[0]
         names.add(requirement.strip().lower())
     return names
@@ -203,3 +203,19 @@ def test_runtime_uses_patched_json_stack():
         pin, = [line for line in locked if line.startswith(package + "==")]
         assert pin in direct
     assert not any(line.lower().startswith("orjson==") for line in locked)
+
+
+def test_pillow_source_and_audit_cover_the_upstream_fix():
+    """The source archive must resolve to the same reviewed commit in both installs."""
+    pin = (
+        "pillow @ https://github.com/python-pillow/Pillow/archive/"
+        "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.zip"
+        "#sha256=bf58f4274c3f6e80a33aa2dee3c5211974a3775107c28717bbf1984c8f8436ec"
+    )
+    deps = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]["dependencies"]
+    assert pin in deps
+    assert pin in (ROOT / "requirements.lock").read_text("utf8").splitlines()
+    ci = (ROOT / ".github/workflows/ci.yml").read_text("utf8")
+    assert "--ignore-vuln" not in ci
+    assert "--strict" in ci
+    assert "pip-audit --requirement requirements.lock" in ci

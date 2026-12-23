@@ -82,7 +82,7 @@ openai==2.54.0
 openrouter==0.10.8
 ormsgpack==1.12.2
 packaging==26.3
-pillow==13.0.0
+pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.zip#sha256=bf58f4274c3f6e80a33aa2dee3c5211974a3775107c28717bbf1984c8f8436ec
 propcache==0.5.4
 psutil==7.2.2
 pyasn1==0.6.5

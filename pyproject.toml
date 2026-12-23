@@ -49,7 +49,7 @@ dependencies = [
     "fastapi==0.141.1",
     "uvicorn==0.53.0",
     "reportlab==5.0.1",
-    "pillow==13.0.0",
+    "pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.zip#sha256=bf58f4274c3f6e80a33aa2dee3c5211974a3775107c28717bbf1984c8f8436ec",
     # ratelimit steers the Google client's API key at runtime by writing a
     # SecretStr onto its google_api_key field -- multi-key rotation depends on
     # it. langchain pulls pydantic transitively, but the ratelimit import is
