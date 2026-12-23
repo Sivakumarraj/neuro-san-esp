@@ -8,7 +8,7 @@ the selected networks on questions held back from search.
 [![python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
-**Research candidate.** [Pillow advisory and accepted audit exception](SECURITY.md#dependencies-and-known-advisories)
+**Research candidate.** [Pillow security fix and build requirements](SECURITY.md#dependencies-and-known-advisories)
 
 The live Gemini study has no held-out scores yet. In simulation,
 random search scored 49/60 and both evolutionary methods scored 48/60. The two evolutionary
@@ -37,6 +37,18 @@ network with its parent. The first launch downloads Qwen weights and installs de
 This separate study uses a local model and does not contribute to the Gemini pilot.
 
 ## Quick start
+
+Pillow temporarily builds from a [verified upstream source pin](SECURITY.md#dependencies-and-known-advisories).
+On Ubuntu install build-essential, python3-dev, libjpeg-dev, zlib1g-dev and libfreetype6-dev.
+On macOS install Xcode Command Line Tools and the JPEG, zlib and FreeType development libraries.
+On Windows use Visual Studio C++ Build Tools and vcpkg. In a developer PowerShell session run
+
+```powershell
+vcpkg install libjpeg-turbo:x64-windows-static-md zlib:x64-windows-static-md
+$root = Join-Path (Split-Path (Get-Command vcpkg).Source) 'installed/x64-windows-static-md'
+$env:INCLUDE = "$root/include;$env:INCLUDE"
+$env:LIB = "$root/lib;$env:LIB"
+```
 
 Python 3.12+. The installation downloads dependencies. The following verification and
 replay commands use local data and require no API key.

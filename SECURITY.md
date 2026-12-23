@@ -105,14 +105,11 @@ Every direct dependency is pinned exactly in `pyproject.toml`, and `requirements
 the whole runtime tree the Docker images install. Upgrades are deliberate commits that re-run
 `make validate`.
 
-- **Accepted exception on 23 December 2026.** The runtime pins Pillow 13.0.0.
-  [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) affects ImageMath.
-  The [maintainer advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
-  currently reports no patched release. The application does not call ImageMath directly
-  or accept untrusted TIFF input. CI therefore ignores only this CVE in `pip-audit`
-  while keeping the dependency audit blocking for every other known vulnerability.
-  Remove the exception as soon as a patched Pillow release is available, update the pins,
-  regenerate the lock and rerun the audit, report tests and container checks.
+- **Pillow.** [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) affects ImageMath.
+  Both manifests pin the [upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08)
+  by commit and archive SHA-256. The build reports 13.1.0.dev0. Earlier snapshots may use the same
+  version, so preserve the hash. CI resolves the lock and queries OSV in strict mode without exceptions.
+  Replace both source references with an audited stable release once available and retest the images.
 - **JSON serialization.** The old runtime pinned orjson 3.12.0 through
   langgraph-sdk 0.4.6 and langsmith 0.14.1. To address PYSEC-2026-4403 through
   PYSEC-2026-4406, both the project and the image lock pin langgraph-sdk 0.4.17,

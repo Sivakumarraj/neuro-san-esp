@@ -128,11 +128,18 @@ def test_every_runtime_dependency_is_pinned_exactly():
     specs = list(project["project"]["dependencies"])
     for extra in project["project"]["optional-dependencies"].values():
         specs.extend(extra)
-    loose = [spec for spec in specs if "==" not in spec]
+    import re
+
+    def pinned(spec):
+        return "==" in spec or re.fullmatch(
+            r"pillow @ https://github[.]com/python-pillow/Pillow/archive/"
+            r"[0-9a-f]{40}[.]zip#sha256=[0-9a-f]{64}", spec
+        )
+
+    locked = (ROOT / "requirements.lock").read_text(encoding="utf8")
+    specs.extend(line for line in locked.splitlines() if line.strip() and not line.startswith("#"))
+    loose = [spec for spec in specs if not pinned(spec)]
     assert not loose, f"not pinned exactly: {loose}"
-    locked = (ROOT / "requirements.lock").read_text(encoding="utf-8")
-    assert all("==" in line for line in locked.splitlines()
-               if line.strip() and not line.startswith("#"))
 
 
 def test_no_service_demands_one_providers_key():

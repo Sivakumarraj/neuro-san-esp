@@ -10,6 +10,10 @@
 # not run the service it was documented as running.
 FROM python:3.12-slim
 
+# The upstream Pillow source pin requires native headers during the build.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libjpeg62-turbo-dev zlib1g-dev libfreetype6-dev && rm -rf /var/lib/apt/lists/*
+
+
 # Never write bytecode or buffer stdout: a container's logs are its only
 # window, and a buffered crash shows nothing.
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -29,7 +33,8 @@ WORKDIR /app
 # of them, and resolved whatever versions pip picked on the day of the build.
 COPY requirements.lock ./
 RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 \
-    && pip install --no-cache-dir -r requirements.lock
+    && pip install --no-cache-dir -r requirements.lock \
+    && apt-get purge -y gcc libc6-dev libjpeg62-turbo-dev zlib1g-dev libfreetype6-dev
 
 COPY pyproject.toml README.md ./
 COPY esp ./esp
