@@ -88,12 +88,12 @@ jobs:
           vcpkg install libjpeg-turbo:x64-windows-static-md zlib:x64-windows-static-md
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $root = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows-static-md'
-          Get-ChildItem "$root/lib/*.lib"
-          if (!(Test-Path "$root/include/zlib.h") -or !(Test-Path "$root/include/jpeglib.h")) {
-            throw "Missing Pillow headers"
-          }
-          if ((Test-Path "$root/lib/zlibstatic.lib") -and !(Test-Path "$root/lib/zlib.lib")) {
-            Copy-Item "$root/lib/zlibstatic.lib" "$root/lib/zlib.lib"
+          # vcpkg zlib 1.4 names its static library libzs.lib. Pillow expects zlib.lib.
+          if (!(Test-Path "$root/lib/zlib.lib")) {
+            $lib = Get-Item "$root/lib/libzs.lib", "$root/lib/zlibstatic.lib" -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if (!$lib) { throw "Missing vcpkg static zlib library" }
+            Copy-Item -LiteralPath $lib.FullName -Destination "$root/lib/zlib.lib"
           }
           "C_INCLUDE_PATH=$root/include" >> $env:GITHUB_ENV
           "LIBRARY_PATH=$root/lib" >> $env:GITHUB_ENV

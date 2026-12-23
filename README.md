@@ -46,6 +46,9 @@ On Windows use Visual Studio C++ Build Tools and vcpkg. In a developer PowerShel
 ```powershell
 vcpkg install libjpeg-turbo:x64-windows-static-md zlib:x64-windows-static-md
 $root = Join-Path (Split-Path (Get-Command vcpkg).Source) 'installed/x64-windows-static-md'
+if ((Test-Path "$root/lib/libzs.lib") -and !(Test-Path "$root/lib/zlib.lib")) {
+    Copy-Item "$root/lib/libzs.lib" "$root/lib/zlib.lib"
+}
 $env:C_INCLUDE_PATH = "$root/include"
 $env:LIBRARY_PATH = "$root/lib"
 ```
