@@ -15,9 +15,7 @@ def reconcile():
         if r["source"] != "three_way_simulation":
             continue
         seed, arm, step = r["seed"], r["arm"], r["step"]
-        ref = json.loads(
-            (ROOT.parent / f"runs/three-way-v2/simulation/{seed}/report.json").read_text("utf8")
-        )
+        ref = json.loads((DATA / f"reference/{seed}.json").read_text("utf8"))
         assert ref["simulated"] and not ref["totals"]["model_calls"]
         d = next(x for x in ref["decisions"] if x["arm"] == arm and x["step"] == step)
         keys = [c["genome_hash"] for c in r["candidates"]]

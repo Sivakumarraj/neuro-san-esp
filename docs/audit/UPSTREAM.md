@@ -1,0 +1,13 @@
+# Engineering references
+
+Source snapshots reviewed during the December 2026 audit. These are comparison points rather than dependency updates. The local SDK test used 0.7.5. Release observations came from the public releases endpoints and are distinct from the commits below.
+
+| Repository and commit inspected | Evidence and decision |
+|---|---|
+| [Neuro-SAN • 0ff3ee3a16c73b83d0dad0958a79997d5241b253](https://github.com/cognizant-ai-lab/neuro-san/tree/0ff3ee3a16c73b83d0dad0958a79997d5241b253) | Python ≥3.12, HOCON reference, direct session and validator CLI, golden parity and validator tests, publish/smoke/test workflows. Release 0.7.32 was listed. Preserve the first tool as entry and caller-to-callee delegation. Validate exported files and exercise the SDK separately. |
+| [Studio • b01dc2b2e02583355a5826af87b520ccff0fbbc8](https://github.com/cognizant-ai-lab/neuro-san-studio/tree/b01dc2b2e02583355a5826af87b520ccff0fbbc8) | Manifest, basic hello-world registry, nsflow launch, consultant trace tests and publishing workflow. Release 0.4.9 listed. Keep the graph, trace and user inputs connected. Avoid requiring the full studio for local review. |
+| [Benchmarking • 146a1443c98337abc57f903d28012baeacb74c10](https://github.com/cognizant-ai-lab/neuro-san-benchmarking/tree/146a1443c98337abc57f903d28012baeacb74c10) | Agent benchmark runner, caller, TraceData, instrumentation guide, decomposer registry, reasoning and placeholder tests, requirements and test workflow. Keep task grading independent of a completed request. No published release returned. |
+| [TerraLingua • 9104d095540ade9393c6cd7316cab7e686124753](https://github.com/cognizant-ai-lab/terralingua/tree/9104d095540ade9393c6cd7316cab7e686124753) | Typed configuration, experiment runner, example preset, example scenario tests and configuration guide. Preserve conditions, random seeds and results together. No published release returned. |
+| [Agentic Web • c1083748806d7c1d84fea06e85142630c39f73cb](https://github.com/cognizant-ai-labs/agentic-web/tree/c1083748806d7c1d84fea06e85142630c39f73cb) | Website runtime engine, runner, conformance checks and deadline and provider HTTP failure tests. Release 0.2.3 listed. Validate visible workflows and use explicit local-only boundaries. This review does not publish an agent website. |
+
+The inspected roots use Apache-2.0. Read upstream contribution guidance where present. No upstream code is vendored. No external project was installed or benchmarked as a competitor. Tool names and input semantics can vary by release. Neuro-SAN configuration validity does not imply identical behavior across engines.

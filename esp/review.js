@@ -45,14 +45,16 @@ async function init(){
  text("command","python -m esp.review benchmark --out runs/check --seed "+summary.seeds[0]+" --count "+summary.seeds.length+" --steps "+summary.steps);
  text("id","Expected result digest • "+summary.digest);
  summary.seeds.forEach(v=>opt("seed",v,"/seed/"+v));
- for(let i=0;i<8;i++)opt("step",i+1,i);
  await loadSeed();
  draw("11111");
 }
 async function loadSeed(){
  const ticket=++serial,r=await api($("seed").value);
  if(ticket!==serial)return;
- record=r; decisions();
+ record=r;
+ $("step").replaceChildren();
+ for(let i=0;i<r.data.steps;i++)opt("step",i+1,i);
+ decisions();
 }
 function decisions(){
  const d=record.data,a=$("arm").value,r=d.rounds.filter(r=>r.arm===a)[+$("step").value],p=$("pool");
@@ -108,7 +110,7 @@ $("run").onclick=async()=>{
 };
 $("seed").onchange=loadSeed;
 $("step").onchange=$("arm").onchange=decisions;
-$("next").onclick=()=>{$("step").value=(+$("step").value+1)%8;decisions()};
+$("next").onclick=()=>{$("step").value=(+$("step").value+1)%record.data.steps;decisions()};
 $("explore").onclick=()=>show(1);
 $("download").onclick=()=>save(record,"ESP09-"+record.data.seed);
 $("export").onclick=()=>save(summary,"ESP09-summary");

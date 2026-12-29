@@ -41,3 +41,24 @@ def test_local(tmp_path):
         finally:
             app.shutdown()
             thread.join()
+
+
+def test_short_and_tamper(tmp_path):
+    from esp.review import batch
+
+    result = batch(tmp_path, [605], 3)
+    with server(tmp_path, 0) as srv:
+        t = Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_port}"
+            with urlopen(url + "/seed/605", timeout=5) as response:
+                assert json.load(response)["data"]["steps"] == 3
+            result["summary"]["guided"]["miss"] = 99
+            (tmp_path / "summary.json").write_text(json.dumps(result))
+            with pytest.raises(HTTPError) as error:
+                urlopen(url + "/summary", timeout=5)
+            assert error.value.code == 409
+        finally:
+            srv.shutdown()
+            t.join()

@@ -34,17 +34,20 @@ def test_split_and_oracle():
         )
 
 
-def test_ranking_and_budget():
+@pytest.mark.parametrize("seed", [12, 605])
+def test_ranking_and_budget(seed):
     assert rank_metrics([1, 2, 3], [3, 2, 1])["spearman"] == pytest.approx(-1)
     assert rank_metrics([1, 1], [1, 2])["spearman"] is None
     with pytest.raises(ValueError):
         compare(1, 0)
-    report = compare(12, 3)
-    assert report == compare(12, 3)
+    report = compare(seed, 3)
+    assert report == compare(seed, 3)
     for arm in report["arms"].values():
         assert len(arm["search"]) == len(set(arm["search"])) == 11
     for r in report["rounds"]:
         assert not set(r["pool"]) & set(r["train"])
         assert r["choice"] in r["pool"]
         assert len(r["pool"]) == 6
-        assert r["miss"] == (max(r["audit"].values()) > r["audit"][r["choice"]])
+        best = max(r["audit"][k] for k in r["pool"])
+        assert r["miss"] == (best > r["audit"][r["choice"]])
+        assert r["upgrade"] == (r["miss"] and best > r["audit"][r["incumbent"]])

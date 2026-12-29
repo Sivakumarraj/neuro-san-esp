@@ -10,6 +10,31 @@ from threading import Event, Thread
 from esp.review import batch, inspect_network, resume
 
 
+def verified(folder: Path):
+    from esp.review import SCHEMA, digest, source
+    from esp.study import summarize
+
+    summary = json.loads((folder / "summary.json").read_text("utf8"))
+    seeds, steps = summary["seeds"], summary["steps"]
+    if (
+        summary["schema"] != SCHEMA
+        or summary["source"] != source()
+        or type(steps) is not int
+        or not 1 <= steps <= 12
+        or not 1 <= len(seeds) <= 64
+        or len(set(seeds)) != len(seeds)
+        or any(type(x) is not int or not 0 <= x <= 1000000 for x in seeds)
+    ):
+        raise ValueError("Invalid summary")
+    rows = [resume(folder / f"{x}.json", x, steps) for x in seeds]
+    if (
+        digest([r["digest"] for r in rows]) != summary["digest"]
+        or summarize([r["data"] for r in rows]) != summary["summary"]
+    ):
+        raise ValueError("Invalid aggregate")
+    return summary
+
+
 def server(folder: Path, port: int):
     stop = Event()
     job = {"status": "idle"}
@@ -69,14 +94,20 @@ def server(folder: Path, port: int):
                 if self.path == "/status":
                     return self.send(200, job.copy())
                 if self.path == "/summary":
-                    summary = json.loads((folder / "summary.json").read_text("utf8"))
+                    summary = verified(folder)
                     return self.send(200, summary)
                 for prefix, path in (("/seed/", folder), ("/interactive/", folder / "interactive")):
                     if self.path.startswith(prefix):
                         seed = int(self.path.removeprefix(prefix))
                         if not 0 <= seed <= 1000000:
                             raise ValueError
-                        return self.send(200, resume(path / f"{seed}.json", seed, 8))
+                        steps = 8
+                        if path == folder:
+                            meta = verified(folder)
+                            if seed not in meta["seeds"]:
+                                raise ValueError
+                            steps = meta["steps"]
+                        return self.send(200, resume(path / f"{seed}.json", seed, steps))
             except (ValueError, KeyError, TypeError, AttributeError):
                 return self.send(409, dict(error="Incompatible result. Reproduce in a new folder."))
             except FileNotFoundError:

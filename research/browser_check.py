@@ -47,7 +47,10 @@ def test(path):
                 page.select_option("#arm", "diverse")
                 page.click("#next")
                 page.select_option("#seed", "/seed/605")
-                page.wait_for_timeout(200)
+                page.wait_for_function(
+                    "document.querySelector('#seed').value===' /seed/605'.trim()"
+                )
+                page.wait_for_timeout(800)
                 with page.expect_download() as evt:
                     page.click("#download")
                 assert evt.value.suggested_filename == "ESP09-605.json"
