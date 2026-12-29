@@ -119,3 +119,9 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 # actually reads to decide how to call CorpusSearch. Reflowing them would change
 # agent behaviour, and therefore fitness, so the line limit yields to them.
 "esp/genome/definition.py" = ["E501"]
+
+[project.scripts]
+esp-review = "esp.review:main"
+
+[tool.setuptools.package-data]
+esp = ["review.js", "review.html"]

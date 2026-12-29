@@ -1,0 +1,124 @@
+"""Local-only, single-user review service. No URL, file or code input."""
+
+from __future__ import annotations
+
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from threading import Event, Thread
+
+from esp.review import batch, inspect_network, resume
+
+
+def server(folder: Path, port: int):
+    stop = Event()
+    job = {"status": "idle"}
+
+    def run(seed):
+        try:
+            result = batch(folder / "interactive", [seed], 8, stop.is_set)
+            job.update(status="done", seed=seed, digest=result["digest"])
+        except InterruptedError:
+            job.update(status="cancelled")
+        except Exception:
+            job.update(status="failed", message="Check the output directory and seed checkpoint.")
+
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(5)
+
+        def send(self, status, data, kind="application/json"):
+            raw = data if isinstance(data, bytes) else json.dumps(data, allow_nan=False).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; "
+                "script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+            )
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def valid(self):
+            host = f"127.0.0.1:{self.server.server_port}"
+            if (
+                self.headers.get("Host") != host
+                or self.headers.get("Origin", "http://" + host) != "http://" + host
+            ):
+                self.send(403, {"error": "Use the local address"})
+                return False
+            return True
+
+        def do_GET(self):
+            if not self.valid():
+                return
+            try:
+                if self.path in ("/", "/review.js"):
+                    js = self.path != "/"
+                    return self.send(
+                        200,
+                        Path(__file__).with_name("review.js" if js else "review.html").read_bytes(),
+                        "text/javascript" if js else "text/html",
+                    )
+                if self.path == "/health":
+                    return self.send(200, dict(ok=True, mode="deterministic"))
+                if self.path == "/status":
+                    return self.send(200, job.copy())
+                if self.path == "/summary":
+                    summary = json.loads((folder / "summary.json").read_text("utf8"))
+                    return self.send(200, summary)
+                for prefix, path in (("/seed/", folder), ("/interactive/", folder / "interactive")):
+                    if self.path.startswith(prefix):
+                        seed = int(self.path.removeprefix(prefix))
+                        if not 0 <= seed <= 1000000:
+                            raise ValueError
+                        return self.send(200, resume(path / f"{seed}.json", seed, 8))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return self.send(409, dict(error="Incompatible result. Reproduce in a new folder."))
+            except FileNotFoundError:
+                pass
+            self.send(404, dict(error="Result unavailable. Run the benchmark first."))
+
+        def do_POST(self):
+            if not self.valid():
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 1024 or self.headers.get_content_type() != "application/json":
+                    raise ValueError("Expected up to 1024 bytes of JSON")
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict):
+                    raise ValueError("Expected an object")
+                if self.path == "/inspect":
+                    return self.send(200, inspect_network(**data))
+                if self.path == "/cancel":
+                    stop.set()
+                    return self.send(200, job.copy())
+                if self.path == "/start":
+                    seed = data["seed"]
+                    if type(seed) is not int or not 0 <= seed <= 1000000:
+                        raise ValueError("Invalid seed")
+                    if job["status"] == "running":
+                        return self.send(409, dict(error="Another run is in progress"))
+                    stop.clear()
+                    job.clear()
+                    job.update(seed=seed, status="running")
+                    Thread(target=run, args=(seed,), daemon=True).start()
+                    return self.send(202, job.copy())
+                self.send(404, dict(error="Unknown operation"))
+            except (TypeError, KeyError, ValueError, RecursionError):
+                self.send(400, dict(error="Check the network, job number and fault settings."))
+
+    return HTTPServer(("127.0.0.1", port), Handler)
+
+
+def serve(folder: Path, port: int):
+    if not (folder / "summary.json").exists():
+        batch(folder, range(601, 613), 8)
+    with server(folder, port) as httpd:
+        print(f"Open http://127.0.0.1:{httpd.server_port}/", flush=True)
+        httpd.serve_forever()
