@@ -1,0 +1,16 @@
+{
+  "audit_rows": 114,
+  "legacy_pass": 53,
+  "first_line_pass": 98,
+  "reviewed_pass": 99,
+  "strict_pass": 4,
+  "ambiguous_count": 5,
+  "v1_saved_answers": 83,
+  "v1_stops_count": 7,
+  "v1_gaps_recovered_in_v2": 31,
+  "f21_stops": [
+    "2026-12-16 08:36:08.553485+00:00 F21 designer time_limit",
+    "2026-12-16 08:38:00.415908+00:00 F21 2cc4 time_limit"
+  ],
+  "raw_runs_dir_present": false
+}

@@ -1,0 +1,9 @@
+# Offline allocation study v1
+
+Question: at equal search budgets, does predicting the best one-edge change improve the final network? Test whether unguided proposals, random search, a size-matched diversity intervention or greedy local search do as well. No adaptation on test results.
+
+Use 12 paired seeds 601–612. For each, generate 24 search, 32 audit and 48 final allocation instances with distinct seed ranges and eight orders each. All groups share one synthetic task family. Use exact integer knapsack as the independent judge. Fitness is exact-answer fraction. Break ties by retaining the earliest measurement. Also record agent invocations and elapsed time. A worker picks an order, then each subordinate gets the resulting partial load. A manager compares complete feasible alternatives. Search cannot read the oracle except through completed search evaluations.
+
+Each search starts with eight common random trees and evaluates eight more networks. Each round evolves a six-candidate panel from at most 24 valid one-edge changes of leading parents. Compare the first mutation, a surrogate choice and the same surrogate with greedy max-min panel diversity. Greedy uses only the leader where feasible. Random samples without replacement. Compare fixed solo and hand designs separately. Charge every evaluation logically even when outputs coincide. Freeze proposals, training history and selection before grading any rejected panel. Audit all alternatives separately. This additional cost cannot be counted as savings.
+
+Report two events per guided round. Does any alternative beat the chosen proposal? Does one beat both the choice and the incumbent? Report ties, regret and a uniform-selection comparator on the same panels. A best-of-six advantage alone cannot show poor prediction. Score frozen finalists once on unseen tasks. Use paired seed bootstrap intervals, not independent rounds. This is an offline mechanism test, not an estimate of LLM performance.
