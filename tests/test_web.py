@@ -1136,3 +1136,36 @@ def test_missing_initialized_ledger_blocks_spend(client, monkeypatch, tmp_path):
     assert client.post("/ask", json={"question": "q"}).status_code == 200
     path.unlink()
     assert client.post("/ask", json={"question": "q"}).status_code == 503
+
+
+def test_attempt_budget_gates_spending_and_readiness(client, monkeypatch, tmp_path):
+    from esp.service import attempt_budget
+
+    monkeypatch.setenv("ESP_ATTEMPT_DB", str(tmp_path / "budget.db"))
+    monkeypatch.setattr(serve, "_ask", lambda *a: pytest.fail("unexpected dispatch"))
+    assert client.get("/health").status_code == 200
+    assert client.get("/ready").status_code == 503
+    assert client.post("/ask", json={"question": "hello"}).status_code == 503
+    attempt_budget.initialize(0)
+    assert client.post("/ask", json={"question": "hello"}).status_code == 429
+    assert client.post("/api/measure", json={"networks": ["designer"]}).status_code == 429
+    assert serve._asked["count"] == 0
+    attempt_budget.set_limit(1)
+    assert client.get("/ready").status_code == 200
+
+
+def test_network_facing_operator_requires_budget_and_auth(monkeypatch, tmp_path):
+    import uvicorn
+
+    from esp.service import attempt_budget
+
+    monkeypatch.setenv("ESP_WEB_HOST", "0.0.0.0")
+    monkeypatch.setattr(serve, "key_problem", lambda *a: None)
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "")
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: pytest.fail("unsafe startup"))
+    monkeypatch.delenv(attempt_budget.ENV, raising=False)
+    assert serve.main() == 1
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "fake")
+    assert serve.main() == 1
+    monkeypatch.setenv(attempt_budget.ENV, str(tmp_path / "missing.db"))
+    assert serve.main() == 1

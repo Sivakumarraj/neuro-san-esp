@@ -69,5 +69,20 @@ def main():
         raise ValueError("Missing or incompatible calibration. Refusing to restart.") from exc
 
 
+def prepare_budget(leg, raw_limit):
+    """The workflow archive carries the same counter as the measurement cache."""
+    from esp.service import attempt_budget
+
+    if not raw_limit.isdecimal() or int(raw_limit) < 1:
+        raise ValueError("Set ESP_EXPERIMENT_DAILY_ATTEMPTS to a positive integer")
+    limit = int(raw_limit)
+    if leg == "1":
+        attempt_budget.initialize(limit)
+    elif attempt_budget.status()["limit"] != limit:
+        raise ValueError("Daily attempt limit changed between legs")
+    attempt_budget.check()
+
+
 if __name__ == "__main__":
     main()
+    prepare_budget(os.environ["LEG"], os.environ.get("ESP_EXPERIMENT_DAILY_ATTEMPTS", ""))

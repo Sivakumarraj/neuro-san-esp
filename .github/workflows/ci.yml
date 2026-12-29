@@ -62,6 +62,7 @@ jobs:
       # neuro-san's own validator over the served registries, as make validate runs it.
       - run: make hocon
       - run: python -m scripts.esp_cli doctor
+      - run: python -m scripts.load_check --requests 80 --concurrency 8
       # No API key in CI: every test here is an offline property of the
       # genome, the scorer, the cache or the surrogate.
       - run: python -m pytest tests -q --cov --cov-report=term --cov-fail-under=85
@@ -98,7 +99,7 @@ jobs:
       - run: >-
           python -m pytest -q tests/test_file_lock.py tests/test_lease_and_clock.py
           tests/test_web.py tests/test_optimizer_safety.py tests/test_measure_tools.py
-          tests/test_review_distribution.py
+          tests/test_review_distribution.py tests/test_attempt_budget.py
       - name: Launch the reviewer in a fresh environment using the runtime lock
         shell: pwsh
         run: |
@@ -113,8 +114,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Check the offline image without network access
         run: |
+          docker compose --profile tools --profile reviewer config --quiet
           docker build -t esp-offline .
           docker run --rm --network none esp-offline
+          docker run --rm --network none -e ESP_ATTEMPT_DB=/app/state/attempts.sqlite3 esp-offline \
+            sh -ec "python -m esp.service.attempt_budget --init 0 && python -m scripts.budgeted_server --help"
       - name: Check replay and verify paid routes are absent
         run: |
           docker build -f deploy/huggingface/Dockerfile -t esp-replay .

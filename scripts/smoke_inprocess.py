@@ -8,6 +8,7 @@ network straight from a .hocon path and answer a question.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -26,6 +27,14 @@ from esp.config import bootstrap
 
 
 def run(hocon_path: str, question: str) -> dict:
+    from esp.eval import ratelimit
+    from esp.service import attempt_budget
+
+    if attempt_budget.ENV in os.environ:
+        attempt_budget.check()
+        if not ratelimit.install():
+            raise RuntimeError("Gemini driver unavailable")
+        ratelimit.install_others()
     factory = DirectAgentSessionFactory()
     session = factory.create_session(hocon_path)
 

@@ -73,7 +73,12 @@ export PYTHONPATH=$PWD
 export ESP_STATE=$PWD/state          # population and budget live here
 export ANTHROPIC_API_KEY=...         # or OPENAI_API_KEY / GOOGLE_API_KEY
 
-python -m neuro_san.service.main_loop.server_main_loop
+export ESP_ATTEMPT_DB=$ESP_STATE/attempts.sqlite3
+mkdir -p "$ESP_STATE"
+# On a new installation only, initialize spending in the paused state.
+python -m esp.service.attempt_budget --init 0
+# Choose an approved daily limit as described below before starting the service.
+python -m scripts.budgeted_server
 ```
 
 The server logs `Found 1 periodic agent interactions` at startup. That line is
@@ -224,10 +229,53 @@ A new paid workflow starts explicitly at leg 1. Continuations require the origin
 commit, previous run ID and its matching archive. If state is missing or the branch
 has moved, stop and inspect the records. Never start a fresh leg as a retry.
 
+## Operator spending controls
+
+Export `ESP_ATTEMPT_DB` as an absolute path on a persistent local disk in every
+operator-funded process. Use the same file for the server, web app, batch commands
+and optimizer. The budget CLI reads the process environment directly. Initialize
+it once. These commands inspect usage, enable an example allowance of 20 attempts
+per UTC day and pause new attempts again.
+
+```bash
+python -m esp.service.attempt_budget --status
+python -m esp.service.attempt_budget --set-limit 20
+python -m esp.service.attempt_budget --set-limit 0
+```
+
+Changing a limit preserves prior usage. Calls already in flight can finish.
+SQLite serializes reservations before each wrapped model attempt, including ESP
+retries. Failed calls retain their reservations. A missing, unreadable, invalid or
+future-dated counter stops new dispatches. Preserve the database during upgrades.
+If it is lost, keep the service paused and reconcile provider usage before recovery.
+Do not recreate a spent database to restart a worker.
+
+One reservation counts a wrapped model operation. A driver that delegates to a
+stream may reserve twice. Internal provider SDK retries, direct calls outside ESP,
+other hosts and separate workflows can produce different usage. Set enforceable
+provider-side limits separately. Keep free-tier projects isolated. A standalone
+process without `ESP_ATTEMPT_DB` retains the original local behavior. The reviewer
+uses the visitor's key and its own per-question allowance.
+
+The operator web entry point requires `ESP_WEB_TOKEN` and an initialized database
+when binding beyond loopback. Keep a single web worker. On exhaustion, new paid
+requests return 429 and readiness returns 503. Liveness stays available.
+Run `python -m scripts.load_check --requests 500 --concurrency 8` for a local
+HTTP rehearsal with a simulated provider and an isolated temporary ledger.
+
+The manual GitHub experiment also requires the repository variable
+`ESP_EXPERIMENT_DAILY_ATTEMPTS` set to a positive integer. Each independent first
+leg starts a new budget. Continuations restore the database from the predecessor
+archive and reject changed limits. Treat a new first leg as a separate approval.
+
 ## In a container
 
 ```bash
-docker compose up -d            # the service, on its schedule, with a state volume
+# Only the first time, on the shared esp-state volume
+docker compose run --rm wake python -m esp.service.attempt_budget --init 0
+docker compose run --rm wake python -m esp.service.attempt_budget --status
+# Set an approved allowance with --set-limit before enabling the schedule
+docker compose up -d optimizer
 docker compose logs -f
 ```
 

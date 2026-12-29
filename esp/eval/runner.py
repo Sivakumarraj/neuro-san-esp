@@ -32,6 +32,7 @@ from esp.eval.tasks import (
     grade,
 )
 from esp.genome.definition import Genome
+from esp.service import attempt_budget
 
 CACHE_DIR = Path(os.environ.get("ESP_CACHE", ".esp-cache"))
 # Where rendered candidates are written. Not ESP_NETWORKS: that names the
@@ -139,6 +140,7 @@ def ask_messages(hocon_path: str, question: str) -> tuple[list[dict], float]:
     """Every message the network streams back for one question, from every
     agent, in the order they arrived, and the seconds it took. MAXIMAL is what
     makes the agents below the front man visible at all."""
+    attempt_budget.check()
     factory = _session_factory()
     session = factory.create_session(hocon_path)
     request = {
@@ -309,7 +311,8 @@ class DailyQuotaExhausted(QuotaExhausted):
 
 def daily_quota_exhausted(message: str) -> bool:
     """Recognize a daily allowance failure without stopping on a minute cap."""
-    return "free-models-per-day" in message.lower() or is_daily_quota_error(message)
+    return (attempt_budget.STOP in message or "free-models-per-day" in message.lower()
+            or is_daily_quota_error(message))
 
 
 def _is_infrastructure_failure(result: TaskResult) -> bool:

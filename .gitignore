@@ -126,6 +126,7 @@ runs/
 
 # Private web history, SQLite sidecars and per-deployment spend.
 state/jobs.sqlite3*
+state/attempts.sqlite3*
 state/web_spend.json*
 
 !results/verification/
