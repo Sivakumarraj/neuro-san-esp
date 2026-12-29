@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import tempfile
+from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +25,10 @@ from esp.config import bootstrap  # noqa: E402
 
 
 def show(summary: dict) -> str:
-    lines = [f"{summary['replicates']} replicate searches over a pool of "
+    mode = {True: "simulated", False: "live", None: "unknown provenance"}[summary["simulated"]]
+    lines = [f"Pool mode: {mode}. Protocol: {summary['protocol_id'] or 'unknown'}. "
+             f"Replicate fitness: {summary['objective']}.",
+             f"{summary['replicates']} replicate searches over a pool of "
              f"{summary['pool']} (pool best {summary['pool_best']:+.4f}), against "
              f"{summary['permutations']} permuted pools of {summary['per_permutation']}",
              "  each difference is tested against the same difference with outcomes "
@@ -50,7 +54,7 @@ def show(summary: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--size", type=int, default=120, help="networks in the pool")
-    parser.add_argument("--select", type=int, default=60, help="select questions used")
+    parser.add_argument("--select", type=int, help="select questions used (default: all)")
     parser.add_argument("--finalists", type=int, default=8)
     parser.add_argument("--replicates", type=int, default=200)
     parser.add_argument("--permutations", type=int, default=19,
@@ -68,14 +72,26 @@ def main(argv: list[str] | None = None) -> int:
     from esp.eval.suites import SELECT
     from esp.evolve import pool
 
-    plan = pool.Plan(select=SELECT[:args.select], size=args.size, finalists=args.finalists)
-
-    if args.compare:
-        members = pool.load(Path(args.compare))
-        summary = pool.compare(members, plan.select, replicates=args.replicates,
-                               permutations=args.permutations)
-        print(show(summary))
-        return 0
+    if args.replicates < 1 or args.permutations < 1:
+        parser.error("--replicates and --permutations must be positive")
+    default = "rehearsal/current" if args.rehearse else "pool"
+    out = Path(args.out or ROOT / "results" / default)
+    try:
+        members = pool.load(Path(args.compare)) if args.compare else []
+        if args.select is None:
+            args.select = len(members[0].right) if members else len(SELECT)
+        if not 2 <= args.select <= len(SELECT):
+            parser.error(f"--select must be between 2 and {len(SELECT)}")
+        plan = pool.Plan(select=SELECT[:args.select], size=args.size, finalists=args.finalists)
+        if args.go or args.rehearse:
+            pool.check_output(out, args.rehearse)
+        if args.compare:
+            summary = pool.compare(members, plan.select, replicates=args.replicates,
+                                   permutations=args.permutations)
+            print(show(summary))
+            return 0
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
 
     print(plan.describe())
     if not (args.go or args.rehearse):
@@ -84,8 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.rehearse:
-        return rehearse(plan, pool, Path(args.out or ROOT / "results" / "rehearsal"),
-                        args.replicates, args.permutations)
+        return rehearse(plan, pool, out, args.replicates, args.permutations)
 
     from esp.service.preflight import failures, report, run_checks
     checks = run_checks(live=True)
@@ -93,10 +108,10 @@ def main(argv: list[str] | None = None) -> int:
     if failures(checks):
         print("preflight failed -- nothing was spent", file=sys.stderr)
         return 1
-    out = Path(args.out or ROOT / "results" / "pool")
     measured = pool.measure(plan, out)
     if measured["stopped"]:
-        print(f"\nstopped: {measured['stopped']}\nrun again to resume; nothing is paid twice")
+        print(f"\nstopped: {measured['stopped']}\n"
+              "Check usage before resuming. Incomplete suites may be billed again.")
         return 1
     members = pool.load(out / "pool.json")
     summary = pool.compare(members, plan.select, replicates=args.replicates,
@@ -130,9 +145,8 @@ def rehearse(plan, pool, out: Path, replicates: int, permutations: int = 19) -> 
             judged = pool.judge(members, plan, out)
         finally:
             runner.run_suite, runner.CACHE_DIR, runner.NETWORK_DIR = saved
-    summary["simulated"] = True
     (out / "compare.json").write_text(json.dumps(summary, indent=1))
-    totals = {"simulated": True, "question_runs": provider.question_runs,
+    totals = {**asdict(pool.Provenance.read(summary)), "question_runs": provider.question_runs,
               "tokens": provider.tokens, "dollars": round(provider.dollars, 2),
               "networks_judged": len(judged["judged"]), "accounting": usage.ACCOUNTING}
     (out / "totals.json").write_text(json.dumps(totals, indent=1))

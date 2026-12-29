@@ -120,20 +120,19 @@ def test_releasing_frees_the_lease(state_dir):
     assert Lease(state_dir).acquire("wake-2")
 
 
-def test_a_stale_lease_expires(state_dir):
-    """A wake killed without releasing must not lock the service out forever."""
+def test_a_live_lease_cannot_expire(state_dir):
     lease = Lease(state_dir, seconds=0.0)
-    lease.acquire("dead-wake")
-    assert Lease(state_dir, seconds=0.0).acquire("new-wake")
+    lease.acquire("slow-wake")
+    assert not Lease(state_dir, seconds=0.0).acquire("new-wake")
+    lease.release()
 
 
-def test_a_corrupt_lease_is_a_free_lease(state_dir):
-    """Better to risk one overlapped wake than to wedge the service until
-    somebody notices and deletes a file by hand."""
+def test_corrupt_metadata_cannot_evict_a_live_writer(state_dir):
     lease = Lease(state_dir)
     lease.acquire("wake-1")
     lease.path.write_text("{ not json", encoding="utf-8")
-    assert Lease(state_dir).acquire("wake-2")
+    assert not Lease(state_dir).acquire("wake-2")
+    lease.release()
 
 
 # ---------------------------------------------------------------- population
@@ -333,9 +332,11 @@ def test_state_written_before_genomes_were_stored_still_loads(state_dir):
         "wakes": 1,
     }), encoding="utf-8")
 
-    best = ServiceState.load(state_dir).best()
-    assert best.genome is None
-    assert best.genome_hash == "a" * 16
+    state = ServiceState.load(state_dir)
+    assert state.evaluated[0].genome is None
+    assert state.evaluated[0].genome_hash == "a" * 16
+    assert state.best() is None
+    assert not state.seen()
 
 
 # ------------------------------------------- what must never be committed

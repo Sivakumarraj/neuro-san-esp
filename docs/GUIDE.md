@@ -86,12 +86,12 @@ model calls.
 make baseline
 ```
 
-**Option B — adopt the twelve measurements this repository already paid for.** Only on
-Gemini, where they were taken: `adopt_measurements.py` refuses to mix them into a run on
-another provider. Seconds, and no key needed.
+**Option B — import compatible live measurements.** The twelve historical fixtures
+are for replay only. Supply a directory containing live JSON evaluations with matching
+tasks, grading, settings, corpus and provider. Preserve old state separately.
 
 ```bash
-python scripts/adopt_measurements.py
+python scripts/adopt_measurements.py --source path/to/current-cache
 ```
 
 Then, with a population in place, run one wake — train the Predictor, rank a
@@ -115,13 +115,17 @@ make smoke
 ### The paid run
 
 The pool benchmark is the run a paid key is for. Rehearse it first; it costs nothing and
-prints exactly how many question-runs the real one makes:
+reports a simulated workload. Actual usage depends on cache hits and retries.
 
 ```bash
 make pool                 # the plan and its price
 make pool REHEARSE=1      # every stage against a simulated provider, $0
 make pool GO=1            # the real run: preflight, pool, replicates, judging
 ```
+
+Rehearsal outputs use `results/rehearsal/current/`. Keep live and simulated directories
+separate. The replicate comparison ranks visible accuracy with a network-size penalty.
+It excludes costs aggregated over hidden questions. Final judging uses separate tasks.
 
 Before `GO=1`, measure the designer's shape on 20 select questions with the new key
 (`python scripts/serve_studio.py` writes the network files, then

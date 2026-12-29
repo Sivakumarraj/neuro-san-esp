@@ -44,7 +44,7 @@ COPY scripts ./scripts
 COPY apps ./apps
 COPY registries ./registries
 # The committed measurements: the offline search's default input, and the
-# population the optimiser adopts instead of starting again from the seeds.
+# historical data for replay. Live optimizer state is separate.
 COPY tests/fixtures ./tests/fixtures
 COPY results/all-four ./results/all-four
 COPY Makefile ./
@@ -64,7 +64,7 @@ USER esp
 # check rather than quietly evaluate nothing. --check runs the preflight and
 # exits.
 HEALTHCHECK --interval=5m --timeout=30s --start-period=10s --retries=2 \
-    CMD python apps/optimizer/run_optimizer.py --check || exit 1
+    CMD python apps/optimizer/run_optimizer.py --check --offline || exit 1
 
 # The offline search is the default because it is the only thing that runs with
 # no credentials at all. The service is an explicit command -- see compose.yaml.

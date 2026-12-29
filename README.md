@@ -148,15 +148,16 @@ To measure your own network, give it a HOCON path or manifest name and a JSON Li
 make measure NETWORK=registries/my_network.hocon TASKS=my_questions.jsonl
 ```
 
-A search needs a measured population first. There are two ways to get one. **They are
+Historical fixtures support offline replay only. For a live deployment, measure new seeds or
+import existing measurements with the same provider, corpus, tasks, grading and settings. **They are
 alternatives, not steps; run one, not both.**
 
 ```bash
-make baseline             # A: measure the three seed networks on your provider
+make baseline             # paid, three seed networks only
 ```
 
 ```bash
-python scripts/adopt_measurements.py   # B: adopt the committed Gemini measurements
+python scripts/adopt_measurements.py --source path/to/current-cache
 ```
 
 > **If a run ever reports `acc=0.00 tok=0 (cached)`**, an earlier run wrote zeros before the
@@ -290,8 +291,9 @@ flowchart LR
 - **The Predictor is one gradient-boosted regressor per outcome** (accuracy, tokens), trained
   on thirteen structural features. An objective that does not beat its own permutation null is
   left out of the ranking; token cost currently does not.
-- **Every paid run is capped and resumable.** A run stops at its dollar cap, appends every
-  chunk to its log as it lands, and resumes where it stopped.
+- **Spending controls differ by command.** Head-to-head budgets estimate the next batch.
+  A batch can exceed that estimate. Set an independent provider limit for a hard ceiling.
+  Reconcile partial usage after a quota stop before resuming. See [operations](SERVING.md).
 
 [docs/DESIGN.md](docs/DESIGN.md) explains every part: the genome, the seven operators, the
 validity gate, what the Predictor is and is not, and the service.
@@ -440,8 +442,9 @@ It cannot establish that evolutionary search beats other selection methods.
 
 ## Open the private reviewer
 
-On Windows, double-click **Start-ESP.cmd** and press **Start** for a key-free ESP search.
-A clean setup needs Python 3.12 with the Windows launcher and internet for the first install.
+For Windows, complete the [native build setup](#quick-start) before the first launch.
+Run `.\Start-ESP.cmd` from that Developer PowerShell session with Python 3.12 and internet
+access. Press **Start** for a key-free search. Double-click the launcher on later runs.
 The browser also offers one-question runs using a personal provider key or an optional local model.
 Read the [setup and evidence guide](docs/REVIEWER.md) before using a paid provider.
 

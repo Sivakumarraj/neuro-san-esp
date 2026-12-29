@@ -18,7 +18,6 @@ import json
 import logging
 import os
 import time
-import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -29,7 +28,6 @@ from esp.service.file_lock import FileLock
 logger = logging.getLogger(__name__)
 
 STATE_DIR = Path(os.environ.get("ESP_STATE", "state"))
-LEASE_SECONDS = float(os.environ.get("ESP_LEASE_SECONDS", "3600"))
 
 # How long a model stays retired after it reports its daily budget spent.
 #
@@ -97,6 +95,13 @@ class Evaluated:
     cost: float | None = None
 
 
+def live_input_digest() -> str:
+    """Use the evaluator's exact default-suite identity, including grading and corpus."""
+    from esp.eval import runner
+
+    return runner._input_digest(runner.TASKS)
+
+
 @dataclass
 class ServiceState:
     """Everything the optimiser needs to pick up where it left off."""
@@ -114,6 +119,10 @@ class ServiceState:
     last_wake: str = ""
     last_spoke: str = ""
     wakes: int = 0
+    input_digest: str | None = field(default_factory=live_input_digest)
+
+    def compatible(self) -> bool:
+        return self.input_digest == live_input_digest()
 
     # ----------------------------------------------------------------- budget
 
@@ -168,9 +177,13 @@ class ServiceState:
     # ------------------------------------------------------------- population
 
     def best(self) -> Evaluated | None:
+        if not self.compatible():
+            return None
         return max(self.evaluated, key=lambda e: e.fitness, default=None)
 
     def seen(self) -> set[str]:
+        if not self.compatible():
+            return set()
         return {e.genome_hash for e in self.evaluated}
 
     def add(self, record: Evaluated) -> bool:
@@ -186,7 +199,9 @@ class ServiceState:
         a silent duplicate is paid by everything downstream rather than by the
         caller that created it.
         """
-        if record.genome_hash in self.seen():
+        if not self.compatible():
+            raise ValueError("incompatible population inputs")
+        if any(e.genome_hash == record.genome_hash for e in self.evaluated):
             return False
         self.evaluated.append(record)
         return True
@@ -205,14 +220,25 @@ class ServiceState:
         except (OSError, json.JSONDecodeError) as exc:
             if not repair:
                 raise
-            # Moved aside, not deleted: the population may be worth recovering
-            # by hand. Raising instead stopped every later wake on the same
-            # file, so one bad write ended the service.
-            quarantine = path.with_name(f"state.damaged-{int(time.time())}.json")
-            path.replace(quarantine)
-            logger.error("state.json is unreadable (%s); moved to %s and starting empty",
-                         exc, quarantine.name)
-            return cls()
+            # Re-read under the writer guard before moving a damaged file.
+            lease = Lease(directory)
+            if not lease.acquire("repair"):
+                raise BlockingIOError("optimizer state busy") from exc
+            try:
+                try:
+                    return cls.load(directory, repair=False)
+                except (OSError, json.JSONDecodeError):
+                    quarantine = path.with_name(f"state.damaged-{int(time.time())}.json")
+                    path.replace(quarantine)
+                    logger.error("state.json is unreadable (%s); moved to %s", exc, quarantine.name)
+                    return cls()
+            finally:
+                lease.release()
+        if not isinstance(raw, dict):
+            raise ValueError("state must be a JSON object")
+        # Never infer the provenance of labels written before input digests.
+        if raw.get("evaluated"):
+            raw.setdefault("input_digest", None)
         raw["evaluated"] = [Evaluated(**e) for e in raw.get("evaluated", [])]
         # Older state recorded exhaustion as a bare list of model names, which
         # carried no time and so could only mean "not before tomorrow". Read it
@@ -228,96 +254,66 @@ class ServiceState:
         raw["exhausted"] = migrated
         return cls(**raw)
 
-    def save(self, directory: Path | None = None) -> Path:
+    def save(self, directory: Path | None = None, *, lease: Lease | None = None) -> Path:
         directory = directory or STATE_DIR
-        directory.mkdir(parents=True, exist_ok=True)
+        if lease is None:
+            writer = Lease(directory)
+            if not writer.acquire("save"):
+                raise BlockingIOError("optimizer state busy")
+            try:
+                return self.save(directory, lease=writer)
+            finally:
+                writer.release()
+        if not lease.owns(directory):
+            raise RuntimeError("state write requires the active lease for this directory")
         path = directory / "state.json"
-        payload = asdict(self)
-        # Written to a sibling and moved into place: a service that is killed
-        # mid-write must not come back to a truncated population.
         temporary = path.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
         temporary.replace(path)
         return path
 
 
 class Lease:
-    """One optimiser at a time.
+    """A single-host writer lock. Only the OS guard establishes ownership.
 
-    A scheduler that fires every fifteen minutes will start a second wake while
-    the first is still evaluating -- a candidate takes eight minutes and can take
-    far longer behind a rate limiter. Two optimisers would spend the same daily
-    budget twice and write over each other's population.
+    The metadata is diagnostic and may survive process death. Accept the old
+    seconds argument for callers upgrading from time-based leases.
     """
 
-    def __init__(self, directory: Path | None = None,
-                 seconds: float = LEASE_SECONDS) -> None:
+    def __init__(self, directory: Path | None = None, seconds: float | None = None) -> None:
         self.path = (directory or STATE_DIR) / "lease.json"
-        self.seconds = seconds
-        # What this holder wrote, so release() can tell its own lease from the
-        # one a later wake took after this one's expired.
-        self.token: str | None = None
+        self._guard = FileLock(self.path.with_name("lease.json.guard"))
+        self._pid: int | None = None
 
-    def _guard(self) -> FileLock:
-        """An exclusive inter-process lock on the guard file, for one critical section."""
-        return FileLock(self.path.with_name(self.path.name + ".guard"))
+    def owns(self, directory: Path) -> bool:
+        return self._pid == os.getpid() and self.path.parent.resolve() == directory.resolve()
 
     def acquire(self, owner: str) -> bool:
-        """Take the lease, or report that somebody else holds it.
-
-        The read, the expiry check and the write are one critical section under
-        an exclusive file lock. As three separate steps the gap between them is
-        wide enough to drive the whole population through: concurrent wakes
-        against one directory can each come away believing they hold the lease,
-        spending the same daily budget several times over and overwriting each
-        other's population -- the precise outcome this class exists to prevent.
-
-        A file lock (flock on POSIX, msvcrt on Windows), so this holds between
-        processes on a host and not merely between threads. It does not
-        coordinate across hosts; nothing in this deployment runs the optimiser
-        on two.
-        """
-        with self._guard():
-            now = time.time()
-            if self.path.exists():
-                try:
-                    held = json.loads(self.path.read_text(encoding="utf-8"))
-                except json.JSONDecodeError:
-                    held = {}                   # corrupt lease is a free lease
-                if now - float(held.get("taken_at", 0)) < self.seconds:
-                    return False
-            token = uuid.uuid4().hex
+        if self._pid is not None or not self._guard.acquire(blocking=False):
+            return False
+        try:
             self.path.write_text(
-                json.dumps({"owner": owner, "token": token, "taken_at": now,
+                json.dumps({"owner": owner, "pid": os.getpid(), "taken_at": time.time(),
                             "taken_at_iso": _utcnow().isoformat()}),
                 encoding="utf-8")
-            self.token = token
+            self._pid = os.getpid()
             return True
+        except BaseException:
+            self._guard.release()
+            raise
 
     def release(self) -> None:
-        """Give the lease back, if it is still this holder's.
-
-        A wake can outlive its lease -- three candidates behind a rate limiter
-        can take longer than an hour -- and by then another wake may hold it.
-        Deleting the file unconditionally released *that* wake's lease, and a
-        third started beside it. Checked and removed under the same lock as
-        acquire, so the check cannot go stale before the unlink.
-        """
-        if self.token is None:
+        if self._pid != os.getpid():
             return
-        with self._guard():
-            try:
-                held = json.loads(self.path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                held = {}
-            if held.get("token") == self.token:
-                self.path.unlink(missing_ok=True)
-            self.token = None
+        self._pid = None
+        try:
+            self.path.unlink(missing_ok=True)
+        finally:
+            self._guard.release()
 
     def holder(self) -> dict[str, Any] | None:
-        if not self.path.exists():
-            return None
         try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
+            held = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
             return None
+        return held if isinstance(held, dict) else None

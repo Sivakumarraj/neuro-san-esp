@@ -33,7 +33,7 @@ def stub(monkeypatch, tmp_path):
         state.evaluated = list(population or [])
         state.wakes = 7
         monkeypatch.setattr(ServiceState, "load",
-                            classmethod(lambda cls, directory=None: state))
+                            classmethod(lambda cls, directory=None, *, repair=False: state))
         monkeypatch.setattr(coded_tools, "wake", lambda s: report)
         return state
 

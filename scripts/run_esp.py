@@ -10,14 +10,17 @@ import os
 import sys
 from pathlib import Path
 
-from esp.config import bootstrap
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from esp.config import bootstrap
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run ESP over neuro-san agent networks.")
-    parser.add_argument("--generations", type=int, default=4)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--generations", type=int, default=4)
+    mode.add_argument("--seeds-only", action="store_true",
+                      help="measure only the three seed networks, without mutations")
     parser.add_argument("--pool", type=int, default=400,
                         help="candidates scored by the surrogate each generation")
     parser.add_argument("--elite", type=int, default=4,
@@ -36,7 +39,8 @@ def main() -> int:
 
     evolution = Evolution(seed=args.seed, surrogate_pool=args.pool,
                           real_per_generation=args.elite, out_dir=args.out)
-    history = evolution.run(generations=args.generations)
+    history = evolution.run(0 if args.seeds_only else args.generations,
+                            seeds_only=args.seeds_only)
 
     best = history.best()
     print("\n" + "=" * 72)
@@ -49,6 +53,9 @@ def main() -> int:
         print(f"                      accuracy={best.accuracy} tokens={best.tokens} "
               f"agents={best.agents} fitness={best.fitness:+.4f}")
     print(f"written to            {args.out}/")
+    if history.stopped_early:
+        print(f"Incomplete run: {history.stopped_early}", file=sys.stderr)
+        return 1
     return 0
 
 

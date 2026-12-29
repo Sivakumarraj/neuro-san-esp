@@ -27,7 +27,17 @@ from typing import Any
 
 from neuro_san.interfaces.coded_tool import CodedTool
 
-from esp.measure import Candidate, SuiteError, catalog, load_suite, measure, pareto, parse_suite
+from esp.eval.runner import DailyQuotaExhausted
+from esp.measure import (
+    Candidate,
+    Report,
+    SuiteError,
+    catalog,
+    load_suite,
+    measure,
+    pareto,
+    parse_suite,
+)
 
 # Four networks on the built-in benchmark: about 680 model calls, a few
 # dollars on a paid key. ESP_EVAL_MAX_RUNS raises it for a deliberate study.
@@ -51,7 +61,7 @@ def resolve(wanted: list[str]) -> tuple[list[Candidate], list[str]]:
     """Networks by id, by full name, or by an unambiguous prefix of either.
 
     A model repeats what it was shown, and what it was shown is a name like
-    "mut:reassign_model · 3bf9c0" -- so the six-character hash alone, or the
+    "mut:reassign_model Â· 3bf9c0" -- so the six-character hash alone, or the
     name without it when only one network has that name, has to work too.
     """
     found, unknown = [], []
@@ -123,9 +133,26 @@ class MeasureNetworks(CodedTool):
 
         reports: list[dict] = []
         full: list[dict] = []
-        for candidate in chosen:
+        for index, candidate in enumerate(chosen):
             try:
                 report = measure(candidate.hocon, tasks, suite=suite)
+            except DailyQuotaExhausted as exc:
+                blocked = {"network": candidate.name, "status": "blocked",
+                           "error": "Daily quota exhausted"}
+                if exc.run is not None:
+                    run = exc.run
+                    detail = Report(
+                        network=candidate.hocon, suite=suite, results=run.results,
+                        tokens=run.tokens, cost=run.cost, seconds=run.seconds,
+                        requests=run.requests, questions={t.task_id: t.question for t in tasks},
+                        expected={t.task_id: t.answer for t in tasks},
+                    ).as_dict()
+                    full.append({**detail, "status": "blocked", "error": blocked["error"]})
+                    blocked.update(tokens=run.tokens, cost=run.cost, requests=run.requests)
+                reports.append(blocked)
+                reports.extend({"network": item.name, "status": "unattempted",
+                                "error": "Daily quota exhausted"} for item in chosen[index + 1:])
+                break
             except (OSError, SuiteError) as exc:
                 reports.append({"network": candidate.name, "error": str(exc)[:300]})
                 continue

@@ -15,6 +15,12 @@ on:
         description: "Leg number. The workflow sets it itself when it continues."
         required: false
         default: "1"
+      predecessor:
+        description: "Previous run ID for a continuation only"
+        required: false
+      expected_sha:
+        description: "Original commit for a continuation only"
+        required: false
 
 permissions:
   contents: read
@@ -32,6 +38,7 @@ env:
   ESP_MODEL_TIERS: gpt-5.4-nano,gpt-5.4-mini
   ESP_CACHE: .esp-cache
   MAX_LEGS: "4"
+  LEG: ${{ inputs.leg }}
 
 jobs:
   leg:
@@ -64,31 +71,15 @@ jobs:
       - name: Restore the previous leg's measurements
         env:
           GH_TOKEN: ${{ github.token }}
+          PREDECESSOR: ${{ inputs.predecessor }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
-          # A cache belongs to the same repository, workflow and source revision.
-          for run_id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow experiment.yml \
-              --event workflow_dispatch --commit "$GITHUB_SHA" --status completed --limit 20 \
-              --json databaseId --jq '.[].databaseId'); do
-            if gh run download "$run_id" --name experiment-state --dir state-restore 2>/dev/null; then
-              python - <<'PY'
-          import tarfile
-          from pathlib import PurePosixPath
-
-          roots = ((".esp-cache",), ("results", "experiment"))
-          with tarfile.open("state-restore/experiment-state.tgz", "r:gz") as archive:
-              members = archive.getmembers()
-              for member in members:
-                  parts = PurePosixPath(member.name).parts
-                  if (not any(parts[:len(root)] == root for root in roots)
-                      or ".." in parts or not (member.isdir() or member.isfile())):
-                      raise SystemExit("Experiment archive contains an unexpected member")
-              archive.extractall(members=members, filter="data")
-          PY
-              echo "Restored the measurements saved by run $run_id"
-              exit 0
-            fi
-          done
-          echo "No earlier leg saved anything; starting fresh"
+          if [[ "$LEG" != "1" ]]; then
+            [[ "$PREDECESSOR" =~ ^[1-9][0-9]*$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] || exit 1
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREDECESSOR" > previous-run.json
+            gh run download "$PREDECESSOR" --name experiment-state --dir state-restore
+          fi
+          python scripts/experiment_resume.py
 
       - name: Run the experiment for up to 5 h 20 min
         id: run
@@ -105,16 +96,21 @@ jobs:
           fi
 
       - name: Pack the measurements
-        if: always()
+        if: always() && steps.run.outputs.exit_code != ''
         run: |
           mkdir -p .esp-cache results/experiment
+          jq -n --argjson leg "$LEG" --arg sha "$GITHUB_SHA" --argjson run "$GITHUB_RUN_ID" \
+            --argjson code "${{ steps.run.outputs.exit_code }}" \
+            '{leg:$leg, sha:$sha, run:$run, exit_code:$code}' > receipt.json
           tar -czf experiment-state.tgz .esp-cache results/experiment
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
-        if: always()
+        if: always() && steps.run.outputs.exit_code != ''
         with:
           name: experiment-state
-          path: experiment-state.tgz
+          path: |
+            experiment-state.tgz
+            receipt.json
           retention-days: 14
 
       - name: Start the next leg
@@ -124,7 +120,8 @@ jobs:
           LEG: ${{ inputs.leg || '1' }}
         run: |
           if [ "$LEG" -ge "$MAX_LEGS" ]; then
-            echo "::warning::Stopped after $LEG legs. Run the workflow again to continue."
+            echo "::warning::Stopped at the $LEG-leg limit. Reconcile spending before starting a new experiment."
             exit 0
           fi
-          gh workflow run experiment.yml --ref "$GITHUB_REF_NAME" --field leg=$((LEG + 1))
+          gh workflow run experiment.yml --ref "$GITHUB_REF_NAME" --field leg=$((LEG + 1)) \
+            --field predecessor="$GITHUB_RUN_ID" --field expected_sha="$GITHUB_SHA"

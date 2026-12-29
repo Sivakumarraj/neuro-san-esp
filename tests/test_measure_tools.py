@@ -178,3 +178,26 @@ def test_the_deployed_manifest_keeps_the_evaluator_private_by_default():
     body = (REGISTRIES / "manifest.hocon").read_text(encoding="utf-8")
     block = body[body.index('"evaluator.hocon"'):]
     assert '"public": false' in block.split("}")[0]
+
+
+def test_daily_quota_retains_partial_usage_and_stops_next_network(monkeypatch):
+    calls = []
+
+    def blocked(hocon, tasks, suite):
+        calls.append(hocon)
+        exc = runner.DailyQuotaExhausted("stop")
+        task = tasks[0]
+        rows = [runner.TaskResult(task.task_id, task.hops, True, 1, task.answer)]
+        exc.run = runner.SuiteRun(rows, 120, 0.01, 2)
+        raise exc
+
+    monkeypatch.setattr(tools, "measure", blocked)
+    selected = [c.id for c in tools.networks()[:2]]
+    board = {}
+    data = json.loads(tools.MeasureNetworks().invoke({"networks": selected}, board))
+    assert len(calls) == 1
+    first, second = data["reports"]
+    assert first["status"] == "blocked" and first["tokens"] == 120
+    assert "pareto" not in first and "accuracy" not in first
+    assert second["status"] == "unattempted"
+    assert board["measurement"][0]["results"][0]["correct"]

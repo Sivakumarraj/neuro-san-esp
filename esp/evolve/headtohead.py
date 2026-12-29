@@ -25,17 +25,19 @@ provider on a better hour, with models pinned (ESP_PIN_MODELS) so nothing is
 substituted mid-run, and every repeat is kept, because one run of a network is
 one draw.
 
-Everything measured is appended to a log as it lands, so a run stopped by the
-cap, a quota or a crash resumes where it stopped and nothing paid for is lost.
+Completed batches and daily quota interruptions are journalled. Spending is
+estimated before dispatch. Use provider limits for a binding ceiling.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import random
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from esp.eval import accounting as usage
@@ -45,7 +47,7 @@ from esp.genome.definition import Genome
 CHUNK = 4
 # What one question costs a network in tokens, measured: 3.5k to 11.5k on the
 # committed and live Gemini runs, counted once (esp/eval/accounting.py). The
-# plan prices at the top of that range so the cap is met early rather than late.
+# estimate is near the top of that range, but is not an upper bound.
 TOKENS_PER_QUESTION = 10_000
 # Share of a network's tokens its router spends. The Coordinator reads every
 # specialist's report, so it carries more than an equal share.
@@ -151,7 +153,8 @@ class Plan:
                  f"{self.repeats} repeats = {len(self.tasks) * len(self.field_) * self.repeats}"
                  " question-runs",
                  f"estimated ${self.estimate():.2f} at {TOKENS_PER_QUESTION:,} tokens a "
-                 f"question; batch threshold ${self.budget:.2f}"]
+                 f"question; estimated stopping threshold ${self.budget:.2f}",
+                 "A batch can exceed the threshold. Use provider limits for a hard ceiling."]
         for c in self.field_:
             lines.append(f"  {c.label:9} {c.genome_hash}  {c.origin}")
             for agent, model in c.models().items():
@@ -188,20 +191,81 @@ def read_rows(path: Path, repair: bool = False) -> list[dict]:
     return rows
 
 
+def check_manifest_rows(identity: dict, rows: list[dict]) -> str:
+    """Verify that each row belongs to the declared run and return its ID."""
+    digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    for r in rows:
+        if (r.get("manifest_id") != digest
+                or identity["networks"].get(r["label"]) != r["genome_hash"]
+                or not 0 <= r["repeat"] < identity["repeats"]
+                or bool(r.get("rehearsal")) != identity["rehearsal"]
+                or r.get("settings", identity["settings"]) != identity["settings"]):
+            raise ValueError("log contains rows from another run; use a new --out directory")
+    return digest
+
+
+def scorable_rows(rows: list[dict]) -> list[dict]:
+    """Keep all charges, but withhold answers until the whole batch is saved."""
+    def key(row):
+        return (row.get("run"), row["label"], row["genome_hash"],
+                row.get("repeat"), row.get("chunk"))
+
+    complete = {key(r) for r in rows if not r.get("partial")}
+    return [r if key(r) in complete else {**r, "results": []} for r in rows]
+
+
 class Log:
     """Append-only record of every chunk measured."""
 
     def __init__(self, path: Path):
         self.path = path
         self.rows: list[dict] = []
+        self.manifest_id: str | None = None
         if path.exists():
             # Rows written before the accounting fix carry doubled usage; read
             # every row in one set of units (esp/eval/accounting.py).
             self.rows = [usage.normalised(row) for row in read_rows(path, repair=True)]
 
+    def bind(self, plan: Plan, manifest: Path, suite: str, provider: str,
+             rehearsal: bool = False) -> None:
+        """Check the run identity before either dispatch or reporting."""
+        from esp.eval.runner import run_settings
+
+        identity = {
+            "schema": 2, "suite": suite, "task_count": len(plan.tasks),
+            "tasks_sha256": hashlib.sha256(
+                json.dumps([asdict(t) for t in plan.tasks], sort_keys=True).encode()
+            ).hexdigest(),
+            "repeats": plan.repeats, "chunk_size": plan.chunk_size,
+            "provider": provider, "rehearsal": rehearsal,
+            "networks": {c.label: c.genome_hash for c in plan.field_},
+            "settings": run_settings(),
+        }
+        if any(bool(r.get("rehearsal")) != rehearsal for r in self.rows):
+            raise ValueError("live and rehearsal results need separate --out directories")
+        if clash := self.clash(plan):
+            raise ValueError(clash)
+        if manifest.exists():
+            saved = json.loads(manifest.read_text(encoding="utf-8"))
+            if saved == {**identity, "schema": 1}:
+                return  # Previous head-to-head manifests predate per-row IDs.
+            if saved != identity:
+                raise ValueError("the run manifest differs; use a new --out directory")
+        elif self.rows:
+            raise ValueError("existing log has no manifest; use a new --out directory")
+        else:
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            with manifest.open("x", encoding="utf-8") as out:
+                json.dump(identity, out, indent=2)
+                out.write("\n")
+        self.manifest_id = check_manifest_rows(identity, self.rows)
+
+    def batch(self, repeat: int, index: int, contender: Contender) -> list[dict]:
+        return [r for r in self.rows if r["repeat"] == repeat and r["chunk"] == index
+                and r["label"] == contender.label and r["genome_hash"] == contender.genome_hash]
+
     def done(self, repeat: int, index: int, contender: Contender) -> bool:
-        return any(r["repeat"] == repeat and r["chunk"] == index
-                   and r["genome_hash"] == contender.genome_hash for r in self.rows)
+        return any(not r.get("partial") for r in self.batch(repeat, index, contender))
 
     def clash(self, plan: Plan) -> str | None:
         """Why this plan cannot resume this log, or None if it can.
@@ -215,21 +279,34 @@ class Log:
         from esp.eval.runner import run_settings
 
         chunks, settings = plan.chunks(), run_settings()
+        networks = {c.label: c.genome_hash for c in plan.field_}
+        remaining = {}
         for r in self.rows:
+            index, repeat = r.get("chunk"), r.get("repeat")
+            if (type(index) is not int or not 0 <= index < len(chunks)
+                    or type(repeat) is not int or not 0 <= repeat < plan.repeats
+                    or networks.get(r.get("label")) != r["genome_hash"]):
+                return f"{self.path} contains an unrelated batch; use a new --out"
             asked = [x["task_id"] for x in r["results"]]
-            index = r["chunk"]
-            if index >= len(chunks) or asked != [t.task_id for t in chunks[index]]:
+            key = (r["label"], repeat, index)
+            pending = remaining.get(key, [t.task_id for t in chunks[index]])
+            if (not pending or r.get("dispatched", asked) != pending
+                    or asked != [t for t in pending if t in asked]
+                    or (not r.get("partial") and asked != pending)):
                 return (f"{self.path} holds chunk {index} with questions "
                         f"{', '.join(asked[:2])}..., not this plan's: measure into a new --out")
+            remaining[key] = [t for t in pending if t not in asked]
             if r.get("settings") not in (None, settings):
                 return (f"{self.path} was measured with {r['settings']}, this run uses "
                         f"{settings}: measure into a new --out")
         return None
 
     def spent(self) -> float:
-        return sum(r["cost"] for r in self.rows)
+        return math.fsum(r["cost"] for r in self.rows)
 
     def add(self, row: dict) -> None:
+        if self.manifest_id:
+            row = {**row, "manifest_id": self.manifest_id}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as out:
             out.write(json.dumps({**row, "accounting": usage.ACCOUNTING}) + "\n")
@@ -238,53 +315,80 @@ class Log:
 
 def run(plan: Plan, measure: Measure, log: Log, say=print, *,
         max_batches: int | None = None) -> str:
-    """Measure the plan until it is done or the cap would be crossed.
+    """Forecast before dispatch and report any actual overrun, even on the final batch."""
+    from esp.eval.runner import DailyQuotaExhausted
 
-    Returns "done", "budget", "batch_limit", or the error that stopped it.
-    """
     clash = log.clash(plan)
     if clash:
         say(f"stopping: {clash}")
         return f"ValueError: {clash}"
     chunks = plan.chunks()
     batches = 0
+    if log.spent() > plan.budget:
+        say("stopping: recorded charges already exceed the estimated threshold")
+        return "budget_overrun"
     for repeat, index, contender in plan.order():
         if log.done(repeat, index, contender):
             continue
         if max_batches is not None and batches >= max_batches:
             say("paused at the invocation batch limit")
             return "batch_limit"
-        chunk = chunks[index]
-        mine = [r for r in log.rows if r["genome_hash"] == contender.genome_hash]
-        # Priced at the dearest chunk so far, not the mean: after cheap chunks a
-        # dear one passed the cap by the difference.
+        completed = {x["task_id"] for r in log.batch(repeat, index, contender)
+                     for x in r["results"]}
+        chunk = [t for t in chunks[index] if t.task_id not in completed]
+        mine = [r for r in log.rows if r["genome_hash"] == contender.genome_hash
+                and r["results"]]
+        # Forecast from the dearest observed cost per question.
         per_question = (max(r["cost"] / len(r["results"]) for r in mine)
                         if mine else estimate_cost(contender, 1))
         if log.spent() + per_question * len(chunk) > plan.budget:
-            say(f"stopping: the next chunk would pass the ${plan.budget:.2f} cap "
+            say(f"stopping: next batch projected above the ${plan.budget:.2f} threshold "
                 f"(spent ${log.spent():.4f})")
             return "budget"
+        batch = {"label": contender.label, "genome_hash": contender.genome_hash,
+                 "repeat": repeat, "chunk": index}
         try:
             outcome = measure(contender, chunk)
+        except DailyQuotaExhausted as exc:
+            # Failed requests may have consumed more than the reported totals.
+            partial = (_usage_row(contender, exc.run) if exc.run is not None else
+                       {"results": [], "cost": 0.0, "tokens": 0})
+            finished, interrupted = [], []
+            for result in partial["results"]:
+                if result["infrastructure"] or result["status"] != "attempted" or result["error"]:
+                    interrupted.append(result)
+                else:
+                    finished.append(result)
+            log.add({**batch, **partial, "partial": True, "needs_reconciliation": True,
+                     "dispatched": [t.task_id for t in chunk], "results": finished,
+                     "interrupted": interrupted})
+            say(f"stopping: {exc}; saved {len(finished)} answers, "
+                f"${log.spent():.4f} known spend. Reconcile usage with the provider.")
+            return f"{type(exc).__name__}: {exc}"
         except OSError as exc:
             say(f"stopping: {contender.label} chunk {index} repeat {repeat}: {exc}")
             return f"{type(exc).__name__}: {exc}"
-        log.add({"label": contender.label, "genome_hash": contender.genome_hash,
-                 "repeat": repeat, "chunk": index, **outcome})
+        log.add({**batch, **outcome})
         batches += 1
         right = sum(r["correct"] for r in outcome["results"])
         say(f"{contender.label:9} repeat {repeat} chunk {index:2}: {right}/{len(chunk)}  "
             f"{outcome['tokens']:,} tokens  ${outcome['cost']:.4f}  "
             f"(spent ${log.spent():.4f})")
+        if log.spent() > plan.budget:
+            say(f"stopping: estimated threshold exceeded by ${log.spent() - plan.budget:.4f}")
+            return "budget_overrun"
     return "done"
 
 
 def summarise(log: Log, plan: Plan) -> dict:
     """Per network: accuracy over every question-run it finished, tokens and
     dollars per question; and the questions the two answered differently."""
+    if clash := log.clash(plan):
+        raise ValueError(clash)
+    scored = scorable_rows(log.rows)
     networks = {}
     for c in plan.field_:
-        rows = [r for r in log.rows if r["genome_hash"] == c.genome_hash]
+        rows = [r for r in scored if r["label"] == c.label]
         results = [x for r in rows for x in r["results"]]
         asked = len(results)
         unfinished = sum(x["infrastructure"] for x in results)
@@ -304,7 +408,7 @@ def summarise(log: Log, plan: Plan) -> dict:
 
     # Paired by question: how often each network was right on it, over repeats.
     rate: dict[str, dict[str, list[bool]]] = {}
-    for r in log.rows:
+    for r in scored:
         for x in r["results"]:
             if not x["infrastructure"]:
                 rate.setdefault(x["task_id"], {}).setdefault(r["label"], []).append(
@@ -321,6 +425,8 @@ def summarise(log: Log, plan: Plan) -> dict:
                 elif rb > ra:
                     better[b].append(task_id)
     return {"networks": networks, "better_on": better,
+            "needs_reconciliation": any(r.get("needs_reconciliation") for r in log.rows),
+            "budget_overrun": round(max(0.0, log.spent() - plan.budget), 6),
             "spent": round(log.spent(), 6), "questions": len(plan.tasks),
             "repeats": plan.repeats}
 
@@ -328,9 +434,13 @@ def summarise(log: Log, plan: Plan) -> dict:
 def render(summary: dict) -> str:
     lines = [f"spent ${summary['spent']:.4f} on {summary['questions']} questions "
              f"x {summary['repeats']} repeats"]
+    if summary.get("needs_reconciliation"):
+        lines.append("Usage may be incomplete. Reconcile charges with the provider.")
+    if summary.get("budget_overrun"):
+        lines.append(f"Estimated threshold exceeded by ${summary['budget_overrun']:.4f}")
     for label, n in summary["networks"].items():
         if not n["question_runs"]:
-            lines.append(f"  {label:9} nothing measured")
+            lines.append(f"  {label:9} no complete batches")
             continue
         lines.append(
             f"  {label:9} {n['correct']}/{n['question_runs']} = {n['accuracy']:.1%}"
@@ -362,19 +472,21 @@ def rehearsal_measure(contender: Contender, chunk: list[Task]) -> dict:
 
 def live_measure(contender: Contender, chunk: list[Task]) -> dict:
     """Ask the real provider."""
-    from dataclasses import asdict
-
     from esp.eval.runner import write_network
     from esp.measure import measure
 
     path = write_network(contender.genome)
     report = measure(str(path), chunk, suite="meridian-judge-200", workers=CHUNK)
-    # The cap is enforced on the larger of what the provider reported and what
-    # list prices say the tokens cost. A model the installed neuro-san has no
-    # price for reports $0, and a cap that trusts $0 never stops.
-    listed = estimate_cost(contender, len(chunk), report.tokens // max(len(chunk), 1))
+    return _usage_row(contender, report)
+
+
+def _usage_row(contender: Contender, report) -> dict:
+    """Price both complete and interrupted attempts from their full token totals."""
+    from esp.eval.runner import run_settings
+
+    listed = estimate_cost(contender, 1, report.tokens)
     return {"results": [asdict(r) for r in report.results], "tokens": report.tokens,
             "cost": max(report.cost, listed), "reported_cost": report.cost,
             "listed_cost": round(listed, 6), "seconds": report.seconds,
             "requests": report.requests,
-            "models": contender.models(), "settings": report.settings}
+            "models": contender.models(), "settings": getattr(report, "settings", run_settings())}

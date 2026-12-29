@@ -352,3 +352,71 @@ def test_every_network_the_paid_runs_name_was_measured():
     measured = sj.measured_hashes()
     for genome_hash in ("0378ca26cd9fe977", "2cc4231b7d3fb81d", "47322479eb9cba1e"):
         assert genome_hash in measured
+
+
+def test_selection_resume_checks_manifest_before_scoring_or_spending(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    import pytest
+
+    from esp.evolve import headtohead as h2h
+
+    def measure(contender, chunk):
+        row = h2h.rehearsal_measure(contender, chunk)
+        row.pop("rehearsal")
+        return row
+
+    tasks = sj.suite_tasks("select")[:1]
+    monkeypatch.setenv("ESP_PIN_MODELS", "1")
+    monkeypatch.setattr(sj, "suite_tasks", lambda _: tasks)
+    monkeypatch.setattr(h2h, "live_measure", measure)
+    args = ["measure", "designer", "--go", "--new-network", "--out", str(tmp_path),
+            "--budget", "10", "--repeats"]
+    assert sj.main([*args, "2"]) == 0
+    path = tmp_path / "designer.jsonl"
+    original = path.read_bytes()
+    monkeypatch.setattr(h2h, "live_measure", lambda *_: pytest.fail("spent on mismatched plan"))
+    assert sj.main([*args, "2"]) == 0
+    monkeypatch.setattr(h2h, "summarise", lambda *_: pytest.fail("scored mismatched plan"))
+    assert sj.main([*args, "1"]) == 1
+    tasks[0] = replace(tasks[0], answer="different")
+    assert sj.main([*args, "2"]) == 1
+    assert path.read_bytes() == original
+
+
+def test_selection_rejects_nonfinite_threshold_and_invalid_repeats(tmp_path):
+    import pytest
+
+    for flag, value in [("--budget", "nan"), ("--budget", "inf"), ("--repeats", "0")]:
+        with pytest.raises(SystemExit, match="2"):
+            sj.main(["measure", "designer", "--out", str(tmp_path), flag, value])
+
+
+def test_selection_excludes_open_quota_chunks_from_accuracy_and_pairs():
+    row = {"label": "a", "genome_hash": "ha", "tokens": 10, "cost": 0.03,
+           "repeat": 0, "chunk": 0, "partial": True, "needs_reconciliation": True,
+           "results": [{"task_id": "J001", "correct": True, "infrastructure": False}]}
+    other = {**row, "label": "b", "genome_hash": "hb", "partial": False,
+             "results": [{"task_id": "J001", "correct": False, "infrastructure": False}]}
+    summary = sj.summarise([row, other])
+    assert summary["a"]["accuracy"] is None
+    assert summary["a"]["cost"] == 0.03
+    assert sj.paired([row, other], "a", "b")["better_on"]["a"] == []
+
+
+def test_stage_summary_refuses_incompatible_manifests(tmp_path):
+    from dataclasses import replace
+
+    import pytest
+
+    from esp.evolve import headtohead as h2h
+
+    task = sj.suite_tasks("select")[0]
+    first, second = h2h.contenders()
+    for contender, question in [(first, task), (second, replace(task, answer="changed"))]:
+        plan = h2h.Plan([question], 1, 10, [contender])
+        log = h2h.Log(tmp_path / f"{contender.label}.jsonl")
+        log.bind(plan, log.path.with_suffix(".manifest.json"), "select", "fake", True)
+        assert h2h.run(plan, h2h.rehearsal_measure, log) == "done"
+    with pytest.raises(ValueError, match="incompatible"):
+        sj.load_rows(tmp_path)
