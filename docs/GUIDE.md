@@ -254,6 +254,9 @@ poking it starts a paid evaluation.
 
 ## Serve the champion as an ordinary agent
 
+Before starting either server below, initialize and export the shared operator
+budget as described in [SERVING.md](../SERVING.md#operator-spending-controls).
+
 "Champion" here and in the accelerator UI means rank 1 of the twelve networks measured on the
 17 built-in questions, which is also what the web page serves under `ESP_SERVE=fitness`. On
 held-out judge questions that network tied the designer at 2.1× the cost; the held-out result
@@ -263,7 +266,7 @@ is in the README's headline and in [FINDINGS](FINDINGS.md#the-paid-runs).
 python scripts/serve_champion.py   # writes registries/champion.hocon
 export AGENT_MANIFEST_FILE=$PWD/registries/champion_manifest.hocon
 export AGENT_TOOL_PATH=$PWD PYTHONPATH=$PWD
-python -m neuro_san.service.main_loop.server_main_loop
+python -m scripts.budgeted_server
 ```
 
 ## Run the optimiser as a service
@@ -271,7 +274,7 @@ python -m neuro_san.service.main_loop.server_main_loop
 ```bash
 export AGENT_MANIFEST_FILE=$PWD/registries/manifest.hocon
 export AGENT_TOOL_PATH=$PWD PYTHONPATH=$PWD
-python -m neuro_san.service.main_loop.server_main_loop
+python -m scripts.budgeted_server
 ```
 
 The server logs `Found 1 periodic agent interactions` and from then on fires the optimiser on

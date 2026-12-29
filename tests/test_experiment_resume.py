@@ -90,3 +90,23 @@ def test_resume_requires_previous_timeout(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "run_suite", lambda *a, **k: pytest.fail("paid dispatch"))
     resume.main()
     assert runner.evaluate(designer, SELECT).from_cache
+
+
+def test_workflow_keeps_one_budget_across_legs(tmp_path, monkeypatch):
+    from esp.service import attempt_budget as budget
+
+    monkeypatch.setenv(budget.ENV, str(tmp_path / "attempts.sqlite3"))
+    with pytest.raises(budget.Unavailable):
+        resume.prepare_budget("2", "1")
+    for bad in ["", "-1", "0", "inf"]:
+        with pytest.raises(ValueError):
+            resume.prepare_budget("1", bad)
+    resume.prepare_budget("1", "2")
+    budget.reserve()
+    resume.prepare_budget("2", "2")
+    assert budget.status()["remaining"] == 1
+    with pytest.raises(ValueError):
+        resume.prepare_budget("2", "3")
+    assert budget.status()["remaining"] == 1
+    with pytest.raises(budget.Unavailable):
+        resume.prepare_budget("1", "2")

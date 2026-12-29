@@ -37,6 +37,7 @@ from esp.eval.failover import (
 )
 from esp.eval.ratelimit import DEFAULT_RPM, keyring
 from esp.genome.definition import DEFAULT_MODEL, MODEL_TIERS
+from esp.service import attempt_budget
 from esp.service.state import STATE_DIR
 
 
@@ -61,6 +62,14 @@ def run_checks(root: Path | None = None, live: bool = False, *,
     root = root or Path(__file__).resolve().parent.parent.parent
     state_dir = state_dir or STATE_DIR
     checks: list[Check] = []
+    if attempt_budget.ENV in os.environ:
+        try:
+            status = attempt_budget.status()
+        except attempt_budget.Unavailable as exc:
+            checks.append(Check("daily attempts", False, str(exc)))
+        else:
+            checks.append(Check("daily attempts", status["remaining"] > 0,
+                                f"{status['remaining']} remaining of {status['limit']} UTC"))
 
     # Either provider satisfies this. neuro-san picks the client class from the
     # model name, so what matters is that the key for the model in use is set.

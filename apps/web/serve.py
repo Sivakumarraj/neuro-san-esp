@@ -87,6 +87,7 @@ from esp.measure import (  # noqa: E402
     parse_suite,
 )
 from esp.measure import measure as measure_network  # noqa: E402
+from esp.service import attempt_budget  # noqa: E402
 from esp.service.state import Evaluated, ServiceState  # noqa: E402
 from esp.serving import (  # noqa: E402
     SHOWCASE,
@@ -1053,10 +1054,23 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         # Process liveness is separate. Do not call a provider to probe storage.
         if history_failed:
             return storage_error()
+        try:
+            attempt_budget.check()
+        except (attempt_budget.Exhausted, attempt_budget.Unavailable):
+            return JSONResponse({"error": "Daily attempt budget unavailable"}, 503)
         with _budget_lock:
             if not _roll_day():
                 return JSONResponse({"error": "Spend counter unavailable"}, 503)
         return {"ok": True}
+
+    def attempt_refusal():
+        try:
+            attempt_budget.check()
+        except attempt_budget.Exhausted:
+            return JSONResponse({"error": "Daily attempt limit reached"}, 429)
+        except attempt_budget.Unavailable:
+            return JSONResponse({"error": "Daily attempt budget unavailable"}, 503)
+        return None
 
     @app.post("/ask")
     def ask(payload: Question, request: Request = None) -> JSONResponse:
@@ -1064,6 +1078,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         if not question:
             return JSONResponse({"error": "empty question"}, status_code=400)
 
+        if refusal := attempt_refusal():
+            return refusal
         # Checked and counted in one step. Handlers run on a thread pool, and
         # a read-then-increment without the lock let two questions through on
         # the last unit of budget.
@@ -1090,6 +1106,10 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         started = time.monotonic()
         try:
             answer, _, seconds = _ask(HOCON, question)
+        except attempt_budget.Exhausted:
+            return JSONResponse({"error": "Daily attempt limit reached"}, 429)
+        except attempt_budget.Unavailable:
+            return JSONResponse({"error": "Daily attempt budget unavailable"}, 503)
         except Exception as exc:      # a provider 429 must not 500 the page
             log_failure("/ask")
             return JSONResponse(
@@ -1159,6 +1179,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
     @app.post("/api/measure")
     def start_measure(payload: MeasureRequest) -> JSONResponse:
+        if refusal := attempt_refusal():
+            return refusal
         pool = candidates()
         wanted = list(dict.fromkeys(payload.networks))
         if not wanted:
@@ -1280,6 +1302,16 @@ def main() -> int:
               "page would load and every question would fail. Put the key in "
               ".env; see .env.example.", file=sys.stderr)
         return 1
+    host = os.environ.get("ESP_WEB_HOST") or "127.0.0.1"
+    if not replay_only and not reviewer_keys and host not in ("127.0.0.1", "::1", "localhost"):
+        if not ACCESS_TOKEN.strip() or not os.environ.get(attempt_budget.ENV):
+            print("Remote live serving requires ESP_WEB_TOKEN and ESP_ATTEMPT_DB.", file=sys.stderr)
+            return 1
+        try:
+            attempt_budget.status()
+        except attempt_budget.Unavailable as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
     import uvicorn
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     if not replay_only:
@@ -1303,7 +1335,7 @@ def main() -> int:
     # Reservations and the job writer require a single process. Ignore
     # WEB_CONCURRENCY so this entry point cannot split those limits.
     uvicorn.run(build_app(replay_only=replay_only, reviewer_keys=reviewer_keys),
-                host=os.environ.get("ESP_WEB_HOST") or "127.0.0.1", port=port, log_level="info",
+                host=host, port=port, log_level="info",
                 proxy_headers=False, workers=1)
     return 0
 

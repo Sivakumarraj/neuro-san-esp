@@ -107,9 +107,20 @@ def main() -> int:
 
     from neuro_san.client.direct_agent_session_factory import DirectAgentSessionFactory
 
+    from esp.eval import ratelimit
+    from esp.service import attempt_budget
+
+    if attempt_budget.ENV in os.environ and not ratelimit.install():
+        print("Cannot enforce the Gemini attempt limit", file=sys.stderr)
+        return 1
     factory = DirectAgentSessionFactory()          # reads the manifest once
     usable = []
     for model in CANDIDATES:
+        try:
+            attempt_budget.check()
+        except (attempt_budget.Exhausted, attempt_budget.Unavailable) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         verdict, elapsed = probe(factory, model)
         marker = "*" if model in LADDER else " "
         print(f"{marker} {model:34} {elapsed:5.1f}s  {verdict}", flush=True)

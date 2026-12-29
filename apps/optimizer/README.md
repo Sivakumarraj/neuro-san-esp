@@ -122,11 +122,12 @@ spending real budget on an arbitrary slice. It says so in that case:
 A wake that spends its budget measuring seeds reports `selection` as empty,
 because nothing was chosen.
 
-As a service, on neuro-san's own schedule — see [SERVING.md](../../SERVING.md):
+Initialize and export the shared operator budget as described in [SERVING.md](../../SERVING.md).
+Then start the schedule.
 
 ```bash
 AGENT_MANIFEST_FILE=$PWD/registries/manifest.hocon \
-python -m neuro_san.service.main_loop.server_main_loop
+python -m scripts.budgeted_server
 ```
 
 ## Exit codes

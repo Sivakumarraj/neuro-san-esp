@@ -15,8 +15,7 @@
         "tags": ["evolutionary", "autonomous", "periodic", "optimisation"],
     },
 
-    # Bounded so one wake cannot spiral. The lease in ServiceState is longer
-    # than this, so it cannot expire while a wake is still evaluating.
+    # The writer lock remains held throughout a wake, even when evaluation is slow.
     "max_steps": 20,
     "max_execution_seconds": 3000,
 

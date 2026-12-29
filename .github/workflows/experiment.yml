@@ -73,13 +73,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PREDECESSOR: ${{ inputs.predecessor }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ESP_EXPERIMENT_DAILY_ATTEMPTS: ${{ vars.ESP_EXPERIMENT_DAILY_ATTEMPTS }}
         run: |
           if [[ "$LEG" != "1" ]]; then
             [[ "$PREDECESSOR" =~ ^[1-9][0-9]*$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] || exit 1
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREDECESSOR" > previous-run.json
             gh run download "$PREDECESSOR" --name experiment-state --dir state-restore
           fi
+          mkdir -p .esp-cache
+          export ESP_ATTEMPT_DB="$PWD/.esp-cache/attempts.sqlite3"
           PYTHONPATH=$PWD python scripts/experiment_resume.py
+          echo "ESP_ATTEMPT_DB=$ESP_ATTEMPT_DB" >> "$GITHUB_ENV"
 
       - name: Run the experiment for up to 5 h 20 min
         id: run
