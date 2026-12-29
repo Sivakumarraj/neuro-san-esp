@@ -1,0 +1,18 @@
+{
+  "question": "Who is the depot manager of Meridian Logistics depot D08?",
+  "answer": "J. Vasquez Loading bays",
+  "network": "MeridianReader",
+  "provider": "local",
+  "model": "google/flan-t5-small",
+  "seconds": 1.156,
+  "model_calls": 1,
+  "tokens": 59,
+  "documents": [
+    "depot-D08.txt"
+  ],
+  "retrieval": 1,
+  "expected": "J. Vasquez",
+  "correct": true,
+  "benchmark_protocol": "answer-only-v1",
+  "benchmark_correct": false
+}

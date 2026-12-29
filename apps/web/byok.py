@@ -312,7 +312,7 @@ def local_answer(question: str, width: int | str = 1) -> dict:
     from apps.web.local_model import available
     from esp.eval import runner
     from esp.eval.corpus_tool import search
-    from esp.eval.tasks import grade
+    from esp.eval.tasks import BENCHMARK_PROTOCOL, benchmark_grade, grade
     from esp.serving import graded
 
     if not available():
@@ -345,6 +345,8 @@ def local_answer(question: str, width: int | str = 1) -> dict:
         "retrieval": width,
         "expected": task.answer if task else None,
         "correct": grade(task, answer) if task else None,
+        "benchmark_protocol": BENCHMARK_PROTOCOL,
+        "benchmark_correct": benchmark_grade(task, answer) if task else None,
     }
 
 

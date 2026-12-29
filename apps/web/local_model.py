@@ -191,7 +191,7 @@ def linked_context(question: str) -> tuple[list[str], str]:
 
 def answer(question: str, width: int = 1):
     from esp.eval.corpus_tool import search
-    from esp.eval.tasks import grade
+    from esp.eval.tasks import BENCHMARK_PROTOCOL, benchmark_grade, grade
     from esp.serving import graded
 
     start = time.perf_counter()
@@ -213,4 +213,6 @@ def answer(question: str, width: int = 1):
         "documents": [d["document"] for d in docs],
         "expected": task.answer if task else None,
         "correct": grade(task, reply) if task else None,
+        "benchmark_protocol": BENCHMARK_PROTOCOL,
+        "benchmark_correct": benchmark_grade(task, reply) if task else None,
     }
