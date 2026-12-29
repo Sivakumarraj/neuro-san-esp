@@ -79,7 +79,7 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREDECESSOR" > previous-run.json
             gh run download "$PREDECESSOR" --name experiment-state --dir state-restore
           fi
-          python scripts/experiment_resume.py
+          PYTHONPATH=$PWD python scripts/experiment_resume.py
 
       - name: Run the experiment for up to 5 h 20 min
         id: run

@@ -18,13 +18,14 @@ the trace answers two things the committed logs cannot:
 The networks must be the ones stage 8 measured: on another provider their
 genomes differ, the dollars mean something else, and the script refuses unless
 told --any-provider. Each question is appended as it lands, so a stopped run
-resumes, and it stops at --budget dollars.
+resumes. --budget is an estimated stopping threshold. Set a provider limit for a hard cap.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -79,11 +80,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--go", action="store_true", help="spend: ask the provider")
     parser.add_argument("--report", action="store_true", help="summarise results/trace/")
-    parser.add_argument("--budget", type=float, default=0.20, help="hard cap in dollars")
+    parser.add_argument("--budget", type=float, default=0.20,
+                        help="estimated stopping threshold in dollars")
     parser.add_argument("--any-provider", action="store_true",
                         help="trace even if the networks are not stage 8's")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args(argv)
+    if not math.isfinite(args.budget) or args.budget < 0:
+        parser.error("--budget must be a finite, nonnegative dollar amount")
 
     if args.report:
         print(json.dumps(report(args.out), indent=2))
@@ -109,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{c.label:10} {c.genome_hash}  stage 8: {expected.get(c.label)}"
               f"  {'same' if same else 'DIFFERENT'}  ~${estimate:.3f}")
     print(f"{len(tasks)} questions each: {', '.join(t.task_id for t in tasks)}")
-    print(f"about ${total:.3f} in all at stage 8's prices; cap ${args.budget:.2f}")
+    print(f"about ${total:.3f} in all at stage 8's prices. Threshold ${args.budget:.2f}")
 
     mismatch = [c.label for c in contenders if expected.get(c.label) != c.genome_hash]
     if mismatch and not args.any_provider:
@@ -126,6 +130,9 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     spent = sum(r["split"]["total"]["total_cost"]
                 for p in args.out.glob("*.jsonl") for r in trace.read(p))
+    if spent > args.budget:
+        print(f"Recorded spending already exceeds the threshold (${spent:.4f}).")
+        return 1
     for c in contenders:
         log = args.out / f"{c.label}.jsonl"
         done = {r["task_id"] for r in trace.read(log)} if log.exists() else set()
@@ -133,8 +140,8 @@ def main(argv: list[str] | None = None) -> int:
         for task in tasks:
             if task.task_id in done:
                 continue
-            if spent >= args.budget:
-                print(f"\nstopped at the cap: ${spent:.4f}")
+            if spent >= args.budget or spent + price[c.label] > args.budget:
+                print(f"\nstopped before next estimated charge. Spent ${spent:.4f}")
                 return 1
             messages, seconds = ask_messages(hocon, task.question)
             answer, _ = read_reply(messages)
@@ -145,6 +152,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{c.label:10} {task.task_id}  {'right' if row['correct'] else 'wrong':5}"
                   f"  front man {row['split']['front_man_share']:.0%} of"
                   f" ${row['split']['total']['total_cost']:.5f}")
+            if spent > args.budget:
+                print(f"Estimated threshold exceeded by ${spent - args.budget:.4f}")
+                return 1
     print(json.dumps(report(args.out), indent=2))
     return 0
 

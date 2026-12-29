@@ -339,9 +339,9 @@ class Primer(Layout):
              ["Takes a \"lease\" so only one copy runs at a time",
               "Two copies would spend the same daily allowance twice and overwrite "
               "each other's results."],
-             ["The lease expires by itself",
-              "If a copy is killed without releasing it, a lease that never expires "
-              "would jam the service permanently."],
+             ["The operating system releases the lock on exit",
+              "A slow wake keeps ownership until it finishes. If it crashes, "
+              "the next wake can acquire the lock."],
              ["Remembers exhausted limits <i>per day</i>, not forever",
               "Marking a limit as permanently spent would leave the service dead "
               "after its first bad afternoon."],

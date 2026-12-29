@@ -67,5 +67,26 @@ def test_resume_requires_previous_timeout(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         resume.main()
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    from esp.eval import runner
+    from esp.eval.suites import SELECT
+    from esp.genome.seeds import SEEDS
+
+    monkeypatch.setattr(runner, "CACHE_DIR", tmp_path / ".esp-cache")
+    with pytest.raises(ValueError, match="calibration"):
+        resume.main()
+
+    def offline(path, tasks, *, benchmark):
+        rows = [runner.TaskResult(t.task_id, t.hops, True, 1, t.answer) for t in tasks]
+        return runner.SuiteRun(rows, 1000, 0.01, 17)
+
+    monkeypatch.setattr(runner, "NETWORK_DIR", tmp_path / "networks")
+    monkeypatch.setattr(runner, "run_suite", offline)
+    designer = SEEDS["designer_shaped"]()
+    runner.evaluate(designer, SELECT)
+    path = runner.cache_path_for(designer, SELECT)
+    with tarfile.open(folder / "experiment-state.tgz", "w:gz") as out:
+        out.add(path, arcname=str(path.relative_to(tmp_path).as_posix()))
+    path.unlink()
+    monkeypatch.setattr(runner, "run_suite", lambda *a, **k: pytest.fail("paid dispatch"))
     resume.main()
-    assert (tmp_path / ".esp-cache/a.json").is_file()
+    assert runner.evaluate(designer, SELECT).from_cache

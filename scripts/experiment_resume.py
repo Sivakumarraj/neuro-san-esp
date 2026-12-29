@@ -52,6 +52,22 @@ def main():
         raise ValueError("Expected a timed-out predecessor with the correct leg and revision")
     restore(folder / "experiment-state.tgz", Path.cwd())
 
+    # Every leg begins with this measurement. A cache miss here would silently
+    # restart the experiment even if the archive contained other JSON files.
+    from esp.eval import runner
+    from esp.eval.suites import SELECT
+    from esp.genome.seeds import SEEDS
+
+    designer = SEEDS["designer_shaped"]()
+    try:
+        calibration = runner.read_cached_evaluation(
+            runner.cache_path_for(designer, SELECT), designer.genome_hash(),
+            runner._input_digest(SELECT))
+        if [r.task_id for r in calibration.results] != [t.task_id for t in SELECT]:
+            raise ValueError("incomplete selection suite")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError("Missing or incompatible calibration. Refusing to restart.") from exc
+
 
 if __name__ == "__main__":
     main()
