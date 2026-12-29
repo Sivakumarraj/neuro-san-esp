@@ -28,8 +28,7 @@ shuffled-target check and was excluded. No live optimizer was scheduled.
                               candidate, not at the end
 6.  quota hit?                stop. That is a normal ending, not an error, and
                               the population is untouched
-7.  release the lease         in a finally block. And it expires anyway, in
-                              case this process never reaches the finally block
+7.  release the lock          in a finally block or on process exit
 ```
 
 Steps 1–3 and 7 are all about being interrupted, because interruption is the
@@ -123,11 +122,12 @@ spending real budget on an arbitrary slice. It says so in that case:
 A wake that spends its budget measuring seeds reports `selection` as empty,
 because nothing was chosen.
 
-As a service, on neuro-san's own schedule — see [SERVING.md](../../SERVING.md):
+Initialize and export the shared operator budget as described in [SERVING.md](../../SERVING.md).
+Then start the schedule.
 
 ```bash
 AGENT_MANIFEST_FILE=$PWD/registries/manifest.hocon \
-python -m neuro_san.service.main_loop.server_main_loop
+python -m scripts.budgeted_server
 ```
 
 ## Exit codes
@@ -137,23 +137,16 @@ python -m neuro_san.service.main_loop.server_main_loop
 | `0` | did something, **or correctly did nothing** |
 | `1` | refused to start: a preflight check failed, such as no key for the configured model |
 
-A declined lease exits `0`. A scheduler overlapping a wake that is still
-evaluating is normal operation:
-
-```text
-skipped: another wake holds the lease (wake-1787401390,
-taken 2026-08-22T12:23:10.884733+00:00); it expires in 57 min
-```
-
-The expiry time is in that message deliberately. Without it, an operator reading
-"another wake holds the lease" cannot tell a busy service from a wedged one.
+A declined lease exits `0`. The OS holds the writer lock through validation,
+evaluation and every save. If the holder stalls, inspect the owner and process
+before stopping it. Never remove the guard file while the process runs.
+Keep one host per state directory. Use `--check --offline` for local checks only.
 
 ## Settings
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `ESP_STATE` | `state` | population, per-day spend, exhausted models, lease |
-| `ESP_LEASE_SECONDS` | `3600` | how long a wake may hold the lease before it counts as dead |
 | `ESP_OPTIMIZER_CRON` | `0 * * * *` | overrides the manifest schedule |
 | `MAX_PER_WAKE` | `3` (in code) | real evaluations one wake will attempt |
 | `SURROGATE_POOL` | `400` (in code) | candidates ranked per wake — free, so it runs even when only one can be afforded |

@@ -44,8 +44,11 @@ In live mode the playground checks recognized benchmark questions against record
 ## Deploying your own
 
 1. Create a Space → **Docker** → blank.
-2. Copy this directory's `Dockerfile` and this `README.md` to the Space root, and the repository
-   alongside it (or point the Space at the GitHub repo).
+2. Use the repository root as the build context. Verify the web image locally with
+   `docker build -f deploy/huggingface/Dockerfile -t esp-replay .` from that root.
+   In a clean export of the tracked checkout, replace the root Dockerfile and README
+   with this directory's copies before uploading the export. The original root Dockerfile
+   runs a one-shot offline search. Never include private state or credentials.
 3. Open the Space and verify the recorded comparison loads. No key is needed in replay mode.
 4. To enable live mode, set `ESP_WEB_REPLAY_ONLY=0` and configure `ESP_WEB_TOKEN`
    as a secret before adding the provider key. `OPENAI_API_KEY`

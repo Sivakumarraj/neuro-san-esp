@@ -87,6 +87,7 @@ from esp.measure import (  # noqa: E402
     parse_suite,
 )
 from esp.measure import measure as measure_network  # noqa: E402
+from esp.service import attempt_budget  # noqa: E402
 from esp.service.state import Evaluated, ServiceState  # noqa: E402
 from esp.serving import (  # noqa: E402
     SHOWCASE,
@@ -233,33 +234,41 @@ def _today() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
-def _roll_day() -> None:
-    """Start a new day's counts, loading today's from disk once if kept there.
-    Call with _budget_lock held."""
+def _roll_day() -> bool:
+    """Load only validated counters under the budget lock. Never repair by spending."""
     today = _today()
-    if _spend_day["day"] == today:
-        return
-    _spend_day["day"] = today
-    _asked["count"], _measured["count"] = 0, 0
+    if not SPEND_FILE and _spend_day["day"] == today:
+        return True
+    asked = measured = 0
     if SPEND_FILE:
+        path = Path(SPEND_FILE)
+        marker = path.with_name(path.name + ".initialized")
         try:
-            saved = json.loads(Path(SPEND_FILE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
-        if isinstance(saved, dict) and saved.get("day") == today:
-            # A field that is not a count is ignored, never fatal. int() on a
-            # null or a string raised under the budget lock, and every request
-            # that day answered 500.
-            _asked["count"] = _count(saved.get("asked"))
-            _measured["count"] = _count(saved.get("measured"))
-
-
-def _count(value) -> int:
-    """A saved count, or 0 when the file holds something else there."""
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0
+            try:
+                raw = path.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                if marker.exists():
+                    return False
+                raw = None  # first start, before the first durable reservation
+            if raw is not None:
+                saved = json.loads(raw)
+                if not isinstance(saved, dict):
+                    return False
+                day = datetime.strptime(saved["day"], "%Y-%m-%d").date().isoformat()
+                if day != saved["day"] or day > today:
+                    return False
+                for field in ("asked", "measured"):
+                    if type(saved[field]) is not int or saved[field] < 0:
+                        return False
+                if day == today:
+                    asked, measured = saved["asked"], saved["measured"]
+                if not marker.exists():
+                    marker.touch()
+        except (OSError, ValueError, TypeError, KeyError):
+            return False
+    _asked["count"], _measured["count"] = asked, measured
+    _spend_day["day"] = today
+    return True
 
 
 def _save_spend() -> bool:
@@ -273,6 +282,7 @@ def _save_spend() -> bool:
         scratch.write_text(json.dumps({"day": _spend_day["day"], "asked": _asked["count"],
                                        "measured": _measured["count"]}), encoding="utf-8")
         scratch.replace(path)
+        path.with_name(path.name + ".initialized").touch()
     except OSError:
         log_failure("spend counter")
         return False
@@ -699,7 +709,8 @@ def _charge_retry() -> bool:
     whose router was busy all day spent up to twice ESP_WEB_MAX_QUESTIONS.
     """
     with _budget_lock:
-        _roll_day()
+        if not _roll_day():
+            return False
         if _asked["count"] >= MAX_QUESTIONS:
             return False
         return _reserve_question()
@@ -955,7 +966,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
                 if snapshot is None and payload.network not in ("designer", "2cc4"):
                     return JSONResponse({"error": "Unknown network. Run search again."}, 422)
                 with _budget_lock:
-                    _roll_day()
+                    if not _roll_day():
+                        return JSONResponse({"error": "Spend counter unavailable"}, 503)
                     if _asked["count"] >= MAX_QUESTIONS or _over_client_limit(client_key(request)):
                         return JSONResponse({"error": "This demo reached its request limit."}, 429)
                     if not _reserve_question():
@@ -1040,7 +1052,25 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
     @app.get("/ready")
     def ready():
         # Process liveness is separate. Do not call a provider to probe storage.
-        return storage_error() if history_failed else {"ok": True}
+        if history_failed:
+            return storage_error()
+        try:
+            attempt_budget.check()
+        except (attempt_budget.Exhausted, attempt_budget.Unavailable):
+            return JSONResponse({"error": "Daily attempt budget unavailable"}, 503)
+        with _budget_lock:
+            if not _roll_day():
+                return JSONResponse({"error": "Spend counter unavailable"}, 503)
+        return {"ok": True}
+
+    def attempt_refusal():
+        try:
+            attempt_budget.check()
+        except attempt_budget.Exhausted:
+            return JSONResponse({"error": "Daily attempt limit reached"}, 429)
+        except attempt_budget.Unavailable:
+            return JSONResponse({"error": "Daily attempt budget unavailable"}, 503)
+        return None
 
     @app.post("/ask")
     def ask(payload: Question, request: Request = None) -> JSONResponse:
@@ -1048,11 +1078,14 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         if not question:
             return JSONResponse({"error": "empty question"}, status_code=400)
 
+        if refusal := attempt_refusal():
+            return refusal
         # Checked and counted in one step. Handlers run on a thread pool, and
         # a read-then-increment without the lock let two questions through on
         # the last unit of budget.
         with _budget_lock:
-            _roll_day()
+            if not _roll_day():
+                return JSONResponse({"error": "Spend counter unavailable"}, 503)
             if _asked["count"] >= MAX_QUESTIONS:
                 return JSONResponse(
                     {"error": f"this deployment has answered its limit of "
@@ -1073,6 +1106,10 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
         started = time.monotonic()
         try:
             answer, _, seconds = _ask(HOCON, question)
+        except attempt_budget.Exhausted:
+            return JSONResponse({"error": "Daily attempt limit reached"}, 429)
+        except attempt_budget.Unavailable:
+            return JSONResponse({"error": "Daily attempt budget unavailable"}, 503)
         except Exception as exc:      # a provider 429 must not 500 the page
             log_failure("/ask")
             return JSONResponse(
@@ -1142,6 +1179,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
     @app.post("/api/measure")
     def start_measure(payload: MeasureRequest) -> JSONResponse:
+        if refusal := attempt_refusal():
+            return refusal
         pool = candidates()
         wanted = list(dict.fromkeys(payload.networks))
         if not wanted:
@@ -1174,7 +1213,8 @@ def build_app(*, replay_only: bool = False, reviewer_keys: bool = False):
 
         runs = len(wanted) * len(tasks)
         with _job_lock, _budget_lock:
-            _roll_day()
+            if not _roll_day():
+                return JSONResponse({"error": "Spend counter unavailable"}, 503)
             if history_failed:
                 return storage_error()
             if any(j["state"] == "running" for j in jobs.values()):
@@ -1262,6 +1302,16 @@ def main() -> int:
               "page would load and every question would fail. Put the key in "
               ".env; see .env.example.", file=sys.stderr)
         return 1
+    host = os.environ.get("ESP_WEB_HOST") or "127.0.0.1"
+    if not replay_only and not reviewer_keys and host not in ("127.0.0.1", "::1", "localhost"):
+        if not ACCESS_TOKEN.strip() or not os.environ.get(attempt_budget.ENV):
+            print("Remote live serving requires ESP_WEB_TOKEN and ESP_ATTEMPT_DB.", file=sys.stderr)
+            return 1
+        try:
+            attempt_budget.status()
+        except attempt_budget.Unavailable as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
     import uvicorn
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     if not replay_only:
@@ -1285,7 +1335,7 @@ def main() -> int:
     # Reservations and the job writer require a single process. Ignore
     # WEB_CONCURRENCY so this entry point cannot split those limits.
     uvicorn.run(build_app(replay_only=replay_only, reviewer_keys=reviewer_keys),
-                host=os.environ.get("ESP_WEB_HOST") or "127.0.0.1", port=port, log_level="info",
+                host=host, port=port, log_level="info",
                 proxy_headers=False, workers=1)
     return 0
 

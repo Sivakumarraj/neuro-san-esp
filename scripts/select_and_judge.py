@@ -15,7 +15,7 @@ and only then measured on the first 100 judge questions (the other half), so the
 questions it is judged on are never the ones it was chosen on.
 
 `measure` measures one network, appending every chunk to <out>/<label>.jsonl as
-it lands, so a run stopped by the cap or a crash resumes where it stopped. Run
+it lands. The spending threshold is estimated and a batch can exceed it. Run
 two networks at the same time, into the same directory, to compare them on the
 same hour of the provider. Without --go it prints the plan and spends nothing.
 """
@@ -33,8 +33,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from esp.config import bootstrap  # noqa: E402
+from esp.config import bootstrap, configured_provider  # noqa: E402
 from esp.eval import accounting as usage  # noqa: E402
+from esp.evolve.headtohead import scorable_rows  # noqa: E402
 
 # The networks themselves live in the package, because the web page and the
 # smoke test serve the winner too.
@@ -125,15 +126,17 @@ def summarise(rows: list[dict]) -> dict:
                               "listed": 0.0, "reported": 0.0, "priced": True,
                               "unfinished": 0, "repeats": set(), "requests": 0,
                               "counted_requests": True})
-    for r in rows:
+    for r in scorable_rows(rows):
         n = by[r["label"]]
+        if r.get("needs_reconciliation"):
+            n["needs_reconciliation"] = True
         n["asked"] += len(r["results"])
         n["right"] += sum(x["correct"] for x in r["results"])
         n["unfinished"] += sum(x["infrastructure"] for x in r["results"])
         n["tokens"] += r["tokens"]
         n["cost"] += r["cost"]
-        # "cost" is the larger of the two per chunk, which is what the cap
-        # enforces. Comparing networks needs one price source for both, so
+        # "cost" is the larger of the two per chunk, used for budget checks.
+        # Comparing networks needs one price source for both, so
         # each is kept on its own as well.
         if "listed_cost" in r and "reported_cost" in r:
             n["listed"] += r["listed_cost"]
@@ -149,6 +152,10 @@ def summarise(rows: list[dict]) -> dict:
             n["counted_requests"] = False
     out = {}
     for label, n in sorted(by.items()):
+        if not n["asked"]:
+            out[label] = {"question_runs": 0, "correct": 0, "accuracy": None,
+                          "cost": round(n["cost"], 4), "needs_reconciliation": True}
+            continue
         out[label] = {
             "question_runs": n["asked"], "correct": n["right"], "unfinished": n["unfinished"],
             "accuracy": round(n["right"] / n["asked"], 4),
@@ -158,6 +165,8 @@ def summarise(rows: list[dict]) -> dict:
             "cost_per_correct": round(n["cost"] / max(n["right"], 1), 6),
             "cost": round(n["cost"], 4),
         }
+        if n.get("needs_reconciliation"):
+            out[label]["needs_reconciliation"] = True
         if n["counted_requests"]:
             out[label]["requests_per_question"] = round(n["requests"] / n["asked"], 2)
         if n["priced"]:
@@ -174,7 +183,7 @@ def paired(rows: list[dict], a: str, b: str) -> dict:
     """Questions each was right on more often, and a two-sided sign test."""
     one_network_per_label(rows)
     seen = defaultdict(lambda: defaultdict(list))
-    for r in rows:
+    for r in scorable_rows(rows):
         for x in r["results"]:
             if not x["infrastructure"]:
                 seen[x["task_id"]][r["label"]].append(x["correct"])
@@ -202,7 +211,7 @@ def measured_hashes(root: Path = RESULTS) -> set[str]:
     the configured models. With only an OpenAI key set, the provider's default
     ladder is gpt-5.4-mini and gpt-5.5, so `measure designer` built a network no
     committed run had measured, under the label of one that had, at four times
-    the price, and only the dollar cap stopped it.
+    the price, and only the budget check stopped it.
     """
     found: set[str] = set()
     for path in root.rglob("*.jsonl"):
@@ -227,12 +236,27 @@ def unmeasured(contender) -> str:
 
 def load_rows(directory: Path) -> list[dict]:
     """Every chunk under a directory; a subdirectory per independent run."""
-    from esp.evolve.headtohead import read_rows
+    from esp.evolve.headtohead import check_manifest_rows, read_rows
 
     rows = []
+    stage = None
     for path in sorted(directory.rglob("*.jsonl")):
+        chunks = read_rows(path)
+        if not chunks:
+            continue
+        manifest = path.with_suffix(".manifest.json")
+        if path.name == "runs.jsonl" and not manifest.exists():
+            manifest = path.with_name("run-manifest.json")
+        # Historical stages predate manifests. Replay those on their own.
+        identity = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
+        if identity.get("schema") == 2 or any("manifest_id" in r for r in chunks):
+            check_manifest_rows(identity, chunks)
+        settings = {k: v for k, v in identity.items() if k != "networks"}
+        if stage is not None and settings != stage:
+            raise ValueError(f"{directory} contains incompatible run manifests")
+        stage = settings
         run = path.parent.name
-        rows += [{**usage.normalised(row), "run": run} for row in read_rows(path)]
+        rows += [{**usage.normalised(row), "run": run} for row in chunks]
     return rows
 
 
@@ -252,7 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--calculator", action="append", default=[], metavar="AGENT",
                    help="give this agent the calculator tool; repeat for more")
     m.add_argument("--repeats", type=int, default=1)
-    m.add_argument("--budget", type=float, default=0.40, help="hard cap in dollars")
+    m.add_argument("--budget", type=float, default=0.40,
+                   help="estimated dollar threshold checked before each batch")
     m.add_argument("--out", required=True)
     m.add_argument("--go", action="store_true", help="spend: ask the provider")
     m.add_argument("--new-network", action="store_true",
@@ -262,6 +287,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--pair", nargs=2, action="append", default=[], metavar=("A", "B"),
                    help="also compare these two labels in any stage with more than two")
     args = parser.parse_args(argv)
+    if args.command == "measure":
+        if not math.isfinite(args.budget) or args.budget < 0:
+            parser.error("--budget must be a finite, nonnegative dollar amount")
+        if args.repeats < 1:
+            parser.error("--repeats must be positive")
 
     os.environ.setdefault("ESP_PIN_MODELS", "1")
     bootstrap()
@@ -270,7 +300,11 @@ def main(argv: list[str] | None = None) -> int:
         root = Path(args.directory)
         report = {}
         for stage in sorted(p for p in root.iterdir() if p.is_dir()):
-            rows = load_rows(stage)
+            try:
+                rows = load_rows(stage)
+            except (ValueError, OSError) as exc:
+                print(f"stopping: {exc}", file=sys.stderr)
+                return 1
             labels = sorted({r["label"] for r in rows})
             report[stage.name] = {"networks": summarise(rows)}
             if len(labels) == 2:
@@ -314,6 +348,11 @@ def main(argv: list[str] | None = None) -> int:
         print("\nplan only: nothing spent. --go measures.")
         return 0
     log = h2h.Log(Path(args.out) / f"{contender.label}.jsonl")
+    try:
+        log.bind(plan, log.path.with_suffix(".manifest.json"), args.suite, configured_provider())
+    except (ValueError, OSError) as exc:
+        print(f"stopping: {exc}", file=sys.stderr)
+        return 1
     why = h2h.run(plan, h2h.live_measure, log)
     print(f"\nstopped: {why}")
     print(h2h.render(h2h.summarise(log, plan)))

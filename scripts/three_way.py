@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import random
+import time
 from dataclasses import asdict
 from getpass import getpass
 from pathlib import Path
@@ -208,6 +209,8 @@ def run(folder, seed, ask, live, limits=None):
             raise SystemExit("Stopped: worker error") from None
         if result.get("status"):
             reason = result.get("reason", result["status"])
+            if reason == "timeout":
+                reason = "time_limit"
             if reason not in (
                 "quota",
                 "rate_limit",
@@ -218,7 +221,7 @@ def run(folder, seed, ask, live, limits=None):
                 "provider_error",
             ):
                 reason = "provider_error"
-            checkpoint(path, identity, dict(pair, failure=reason))
+            checkpoint(path, identity, dict(pair, failure=reason, ended_at=time.time()))
             raise SystemExit(f"Stopped: {reason}. Saved successes are reusable.")
         row = {k: result.get(k) for k in ("tokens", "model_calls", "model", "answer", "provider")}
         row.update(pair)

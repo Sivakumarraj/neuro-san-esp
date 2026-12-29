@@ -265,3 +265,80 @@ def test_a_plan_names_its_questions_whichever_set_they_are():
 
     described = h2h.Plan(SELECT, 1, 1.0, h2h.contenders()[:1]).describe()
     assert described.startswith(f"{len(SELECT)} questions") and "judge" not in described
+
+
+def test_quota_stop_charges_once_and_resumes_only_unfinished_questions(tmp_path, monkeypatch):
+    from esp.eval import runner
+
+    path = tmp_path / "runs.jsonl"
+    contender = h2h.contenders()[0]
+    first, second = JUDGE_200[:2]
+    plan = h2h.Plan([first, second], 1, 10, [contender])
+    calls = []
+
+    def ask(_path, question):
+        calls.append(question)
+        if question == second.question and calls.count(question) == 1:
+            raise OSError("free-models-per-day")
+        answer = first.answer if question == first.question else second.answer
+        return answer, {"total_tokens": 100, "total_cost": 0.03, "successful_requests": 1}, 1
+
+    monkeypatch.setattr(runner, "NETWORK_DIR", tmp_path)
+    monkeypatch.setattr(runner, "_ask", ask)
+    assert h2h.run(plan, h2h.live_measure, h2h.Log(path)).startswith("DailyQuotaExhausted")
+    partial = h2h.Log(path)
+    assert partial.spent() == pytest.approx(0.03)
+    assert partial.rows[0]["requests"] == 1
+    assert partial.rows[0]["tokens"] == 100
+    assert partial.rows[0]["results"][0]["correct"]
+    assert not partial.done(0, 0, contender)
+    summary = h2h.summarise(partial, plan)
+    assert summary["needs_reconciliation"]
+    assert summary["networks"][contender.label]["accuracy"] is None
+
+    for _ in range(2):
+        assert h2h.run(plan, h2h.live_measure, h2h.Log(path)) == "done"
+    assert calls.count(first.question) == 1
+    assert calls.count(second.question) == 2
+    final = h2h.summarise(h2h.Log(path), plan)
+    assert final["spent"] == pytest.approx(0.06)
+    assert final["networks"][contender.label]["correct"] == 2
+
+
+def test_quota_without_usage_marks_unknown_and_can_resume(tmp_path):
+    from esp.eval.runner import DailyQuotaExhausted
+
+    def stopped(*_):
+        raise DailyQuotaExhausted("quota")
+
+    plan = h2h.Plan(JUDGE_200[:1], 1, 10, h2h.contenders()[:1])
+    log = h2h.Log(tmp_path / "runs.jsonl")
+    assert h2h.run(plan, stopped, log).startswith("DailyQuotaExhausted")
+    assert h2h.summarise(log, plan)["needs_reconciliation"]
+    assert h2h.run(plan, h2h.rehearsal_measure, h2h.Log(log.path)) == "done"
+
+
+def test_final_chunk_overrun_stops_even_on_resume(tmp_path, monkeypatch):
+    monkeypatch.setattr(h2h, "estimate_cost", lambda *_: 0.08)
+    plan = h2h.Plan(JUDGE_200[:1], 1, 0.10, h2h.contenders()[:1])
+    log = h2h.Log(tmp_path / "runs.jsonl")
+
+    def expensive(contender, chunk):
+        return {**h2h.rehearsal_measure(contender, chunk), "cost": 0.14}
+
+    assert h2h.run(plan, expensive, log) == "budget_overrun"
+    assert h2h.summarise(log, plan)["budget_overrun"] == pytest.approx(0.04)
+    assert h2h.run(plan, expensive, h2h.Log(log.path)) == "budget_overrun"
+    assert h2h.Log(log.path).spent() == pytest.approx(0.14)
+
+
+@pytest.mark.parametrize("field,value", [("label", "stray"), ("genome_hash", "unknown"),
+                                         ("repeat", -1), ("repeat", 1), ("chunk", -1)])
+def test_unrelated_rows_block_resume_and_summary(tmp_path, field, value):
+    plan = h2h.Plan(JUDGE_200[:1], 1, 10, h2h.contenders()[:1])
+    log = h2h.Log(tmp_path / "runs.jsonl")
+    assert h2h.run(plan, h2h.rehearsal_measure, log) == "done"
+    log.rows[0][field] = value
+    assert h2h.run(plan, h2h.rehearsal_measure, log).startswith("ValueError")
+    with pytest.raises(ValueError):
+        h2h.summarise(log, plan)

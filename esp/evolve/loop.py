@@ -318,7 +318,7 @@ class Evolution:
             produced[digest] = (child, operator)
         return list(produced.values())
 
-    def run(self, generations: int = 4) -> History:
+    def run(self, generations: int = 4, *, seeds_only: bool = False) -> History:
         print(f"ESP run: seed={self.seed} generations={generations} "
               f"surrogate_pool={self.surrogate_pool} elite={self.real_per_generation}",
               flush=True)
@@ -328,6 +328,10 @@ class Evolution:
         try:
             for name, make in SEEDS.items():
                 self._evaluate_real(make(), 0, f"seed:{name}")
+
+            if seeds_only:
+                self.save()
+                return self.history
 
             seed_parents = [self.pool[h] for h in self.scored]
             for genome, operator in self._breed(seed_parents, 6):

@@ -32,6 +32,7 @@ from esp.eval.tasks import (
     grade,
 )
 from esp.genome.definition import Genome
+from esp.service import attempt_budget
 
 CACHE_DIR = Path(os.environ.get("ESP_CACHE", ".esp-cache"))
 # Where rendered candidates are written. Not ESP_NETWORKS: that names the
@@ -139,6 +140,7 @@ def ask_messages(hocon_path: str, question: str) -> tuple[list[dict], float]:
     """Every message the network streams back for one question, from every
     agent, in the order they arrived, and the seconds it took. MAXIMAL is what
     makes the agents below the front man visible at all."""
+    attempt_budget.check()
     factory = _session_factory()
     session = factory.create_session(hocon_path)
     request = {
@@ -309,7 +311,8 @@ class DailyQuotaExhausted(QuotaExhausted):
 
 def daily_quota_exhausted(message: str) -> bool:
     """Recognize a daily allowance failure without stopping on a minute cap."""
-    return "free-models-per-day" in message.lower() or is_daily_quota_error(message)
+    return (attempt_budget.STOP in message or "free-models-per-day" in message.lower()
+            or is_daily_quota_error(message))
 
 
 def _is_infrastructure_failure(result: TaskResult) -> bool:
@@ -612,9 +615,24 @@ def _input_digest(tasks: list[Task]) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
+def read_cached_evaluation(path: Path, digest: str, input_digest: str) -> Evaluation:
+    """Read a compatible cache entry without ever falling back to a live request."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(raw, dict) or raw.get("input_digest") != input_digest
+            or raw.get("genome_hash") != digest):
+        raise ValueError("different evaluation inputs")
+    evaluation = evaluation_from_cache(raw)
+    refuse_unmeasured(evaluation.results, evaluation.tokens)
+    evaluation.from_cache = True
+    return evaluation
+
+
 def evaluate(genome: Genome, tasks: list[Task] | None = None,
              use_cache: bool = True) -> Evaluation:
-    tasks = tasks or TASKS
+    if tasks is None:
+        tasks = TASKS
+    if not tasks:
+        raise ValueError("cannot evaluate an empty task suite")
     digest = genome.genome_hash()
     input_digest = _input_digest(tasks)
     cache_path = cache_path_for(genome, tasks)
@@ -622,21 +640,13 @@ def evaluate(genome: Genome, tasks: list[Task] | None = None,
 
     if use_cache and cache_path.exists():
         try:
-            raw = json.loads(cache_path.read_text(encoding="utf-8"))
-            if (not isinstance(raw, dict) or raw.get("input_digest") != input_digest
-                    or raw.get("genome_hash") != digest):
-                raise ValueError("different evaluation inputs")
-            evaluation = evaluation_from_cache(raw)
-            refuse_unmeasured(evaluation.results, evaluation.tokens)
+            return read_cached_evaluation(cache_path, digest, input_digest)
         except (ValueError, KeyError, TypeError) as exc:
             # A half-written or hand-damaged entry is a miss, not a crash. As a
             # crash it stopped every later run at the same genome, and the only
             # way out was to find and delete the file by hand.
             print(f"ignoring unreadable cache entry {cache_path.name}: "
                   f"{type(exc).__name__}", flush=True)
-        else:
-            evaluation.from_cache = True
-            return evaluation
 
     hocon_path = str(write_network(genome))
     run = run_suite(hocon_path, tasks, benchmark=True)

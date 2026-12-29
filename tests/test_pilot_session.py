@@ -118,3 +118,20 @@ def test_restart_only_unfinished(tmp_path, monkeypatch, failure):
         session.run_seed(43, "dummy", lambda _: None, lambda _: False)
     assert calls[1] == calls[2] and calls.count(calls[0]) == 1
     assert all(p.read_bytes() == data for p, data in before.items())
+
+
+@pytest.mark.parametrize(("reason", "count", "remaining"), [
+    ("time_limit", 1, 55), ("time_limit", 2, 120), ("time_limit", 3, 185),
+    ("rate_limit", 1, 80), ("rate_limit", 2, 171),
+])
+def test_restart_uses_same_pair_cooldown(tmp_path, reason, count, remaining):
+    import os
+    from datetime import timedelta
+
+    start = datetime(2026, 12, 22, 7, 59, tzinfo=UTC)
+    for i in range(count + 1):
+        path = tmp_path / f"attempt-{i:06}.json"
+        data = dict(failure=reason, task_id="t", genome_hash="a" if i else "other")
+        path.write_text(json.dumps(dict(data=data)))
+        os.utime(path, (start.timestamp(), start.timestamp()))
+    assert session.remaining_wait(tmp_path, start + timedelta(seconds=10)) == remaining

@@ -1,6 +1,7 @@
 """Private desktop supervisor for the fixed three-seed free-tier pilot."""
 
 import json
+import math
 import multiprocessing as mp
 import os
 import queue
@@ -61,17 +62,34 @@ def delay(reason, count, now=None):
     return None
 
 
+def retry_delay(rows, now):
+    last = rows[-1]
+    reason = last.get("failure")
+    if reason not in TRANSIENT | RECOVERABLE:
+        return 0
+    group = RECOVERABLE if reason in RECOVERABLE else TRANSIENT
+    count = sum(
+        row.get("genome_hash") == last.get("genome_hash")
+        and row.get("task_id") == last.get("task_id")
+        and row.get("failure") in group
+        for row in rows
+    )
+    seconds = delay(reason, count, now)
+    if seconds is None:
+        raise SystemExit(f"Retry ceiling for {reason}. Review journal before retrying.")
+    return seconds
+
+
 def remaining_wait(folder, now=None):
     paths = sorted(folder.glob("attempt-*.json"))
     if not paths:
         return 0
-    last = paths[-1]
-    reason = json.loads(last.read_text(encoding="utf8"))["data"].get("failure")
-    if reason not in {"quota", "rate_limit"} | RECOVERABLE:
+    rows = [json.loads(p.read_text(encoding="utf8"))["data"] for p in paths]
+    start = datetime.fromtimestamp(rows[-1].get("ended_at", paths[-1].stat().st_mtime), UTC)
+    seconds = retry_delay(rows, start)
+    if not seconds:
         return 0
-    start = datetime.fromtimestamp(last.stat().st_mtime, UTC)
-    seconds = delay(reason, 1 if reason in RECOVERABLE else 2, start)
-    return max(0, int(seconds - ((now or datetime.now(UTC)) - start).total_seconds()))
+    return max(0, math.ceil(seconds - ((now or datetime.now(UTC)) - start).total_seconds()))
 
 
 def run_seed(seed, key, notify, wait):
@@ -97,16 +115,6 @@ def run_seed(seed, key, notify, wait):
         return result
 
     with pilot.FileLock(folder / "run.lock"):
-        paths = sorted(folder.glob("attempt-*.json"))
-        if paths:
-            rows = [json.loads(p.read_text(encoding="utf8"))["data"] for p in paths]
-            last = rows[-1]
-            if last.get("failure") in RECOVERABLE and sum(
-                r["genome_hash"] == last["genome_hash"]
-                and r["task_id"] == last["task_id"]
-                and r.get("failure") in RECOVERABLE for r in rows
-            ) >= 2:
-                raise SystemExit("Repeated failure. Review journal before retrying.")
         seconds = remaining_wait(folder)
         if seconds:
             resume = datetime.now().astimezone() + timedelta(seconds=seconds)
@@ -123,15 +131,10 @@ def run_seed(seed, key, notify, wait):
                 rows = [json.loads(p.read_text(encoding="utf8"))["data"] for p in paths]
                 last = rows[-1]
                 reason = last["failure"]
-                group = RECOVERABLE if reason in RECOVERABLE else TRANSIENT
-                count = sum(
-                    r["genome_hash"] == last["genome_hash"]
-                    and r["task_id"] == last["task_id"]
-                    and r.get("failure") in group
-                    for r in rows
-                )
-                seconds = delay(reason, count)
-                if seconds is None or len(rows) >= pilot.DEFAULT_LIMITS["attempts"]:
+                if len(rows) >= pilot.DEFAULT_LIMITS["attempts"]:
+                    raise
+                seconds = remaining_wait(folder)
+                if reason not in TRANSIENT | RECOVERABLE:
                     raise
                 resume = datetime.now().astimezone() + timedelta(seconds=seconds)
                 notify(f"{last['task_id']} | {reason} | retry at {resume:%d %b %H:%M:%S}")

@@ -36,27 +36,20 @@ def main() -> int:
     os.environ.setdefault("AGENT_TOOL_PATH", root)
     bootstrap()
 
-    # Checked before anything is paid for. A misconfigured evaluator does not
-    # crash -- it scores every candidate zero and caches the result, so the
-    # search is taught that good topologies are bad. Refusing to start is the
-    # cheaper failure by a wide margin.
-    # The documented preflight asks the provider whether the key works. It is
-    # one free call and it is the whole point of running a preflight: the
-    # failure it prevents is an agent reporting "API key not valid" after the
-    # configuration has already been declared fine.
-    checks = run_checks(live="--offline" not in sys.argv)
-    broken = failures(checks)
-    if broken:
-        print("refusing to start:", file=sys.stderr)
-        print(configuration_report(checks), file=sys.stderr)
-        return 1
     if "--check" in sys.argv:
+        checks = run_checks(live="--offline" not in sys.argv)
+        if failures(checks):
+            print("refusing to start:", file=sys.stderr)
+            print(configuration_report(checks), file=sys.stderr)
+            return 1
         print(configuration_report(checks))
         return 0
 
-    # Only wake may load mutable state, after taking the lease.
+    # Both entry points run local validation under the writer lock.
     report = wake(None)
-    state = ServiceState.load()  # read-only reporting
+    if report.refused:
+        print(f"refusing to start: {report.stopped_because}", file=sys.stderr)
+        return 1
 
     if not report.acquired:
         # Not an error. A scheduler firing every fifteen minutes will overlap a
@@ -64,6 +57,7 @@ def main() -> int:
         print(f"skipped: {report.note}")
         return 0
 
+    state = ServiceState.load(repair=False)
     print(json.dumps({
         "wake": state.wakes,
         "generation": report.generation,

@@ -86,12 +86,12 @@ model calls.
 make baseline
 ```
 
-**Option B — adopt the twelve measurements this repository already paid for.** Only on
-Gemini, where they were taken: `adopt_measurements.py` refuses to mix them into a run on
-another provider. Seconds, and no key needed.
+**Option B — import compatible live measurements.** The twelve historical fixtures
+are for replay only. Supply a directory containing live JSON evaluations with matching
+tasks, grading, settings, corpus and provider. Preserve old state separately.
 
 ```bash
-python scripts/adopt_measurements.py
+python scripts/adopt_measurements.py --source path/to/current-cache
 ```
 
 Then, with a population in place, run one wake — train the Predictor, rank a
@@ -115,13 +115,17 @@ make smoke
 ### The paid run
 
 The pool benchmark is the run a paid key is for. Rehearse it first; it costs nothing and
-prints exactly how many question-runs the real one makes:
+reports a simulated workload. Actual usage depends on cache hits and retries.
 
 ```bash
 make pool                 # the plan and its price
 make pool REHEARSE=1      # every stage against a simulated provider, $0
 make pool GO=1            # the real run: preflight, pool, replicates, judging
 ```
+
+Rehearsal outputs use `results/rehearsal/current/`. Keep live and simulated directories
+separate. The replicate comparison ranks visible accuracy with a network-size penalty.
+It excludes costs aggregated over hidden questions. Final judging uses separate tasks.
 
 Before `GO=1`, measure the designer's shape on 20 select questions with the new key
 (`python scripts/serve_studio.py` writes the network files, then
@@ -250,6 +254,9 @@ poking it starts a paid evaluation.
 
 ## Serve the champion as an ordinary agent
 
+Before starting either server below, initialize and export the shared operator
+budget as described in [SERVING.md](../SERVING.md#operator-spending-controls).
+
 "Champion" here and in the accelerator UI means rank 1 of the twelve networks measured on the
 17 built-in questions, which is also what the web page serves under `ESP_SERVE=fitness`. On
 held-out judge questions that network tied the designer at 2.1× the cost; the held-out result
@@ -259,7 +266,7 @@ is in the README's headline and in [FINDINGS](FINDINGS.md#the-paid-runs).
 python scripts/serve_champion.py   # writes registries/champion.hocon
 export AGENT_MANIFEST_FILE=$PWD/registries/champion_manifest.hocon
 export AGENT_TOOL_PATH=$PWD PYTHONPATH=$PWD
-python -m neuro_san.service.main_loop.server_main_loop
+python -m scripts.budgeted_server
 ```
 
 ## Run the optimiser as a service
@@ -267,7 +274,7 @@ python -m neuro_san.service.main_loop.server_main_loop
 ```bash
 export AGENT_MANIFEST_FILE=$PWD/registries/manifest.hocon
 export AGENT_TOOL_PATH=$PWD PYTHONPATH=$PWD
-python -m neuro_san.service.main_loop.server_main_loop
+python -m scripts.budgeted_server
 ```
 
 The server logs `Found 1 periodic agent interactions` and from then on fires the optimiser on

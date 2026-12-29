@@ -1,5 +1,13 @@
 .PHONY: replicate same-model same-model-run model-router all-four prescriptor install test lint lint-docs check validate hocon offline-check bank bank-report cost-report pool headtohead experiment guide check-key smoke measure figures ablation probe baseline search holdout route uncertainty autopsy trace offline null-sweep report proofs dossier primer explainer verify service-report champion studio docker clean
 
+# Only the literal command-line opt-in authorizes a paid plan.
+override PAID_FLAG :=
+ifeq ($(origin GO),command line)
+ifeq ($(GO),1)
+override PAID_FLAG := --go
+endif
+endif
+
 install:
 	pip install -e ".[dev]"
 
@@ -76,19 +84,19 @@ cost-report:
 # only unless told: REHEARSE=1 runs everything against a simulated provider for
 # $0; GO=1 spends. Resumes from the cache if stopped.
 pool:
-	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/pool_benchmark.py $(if $(GO),--go,) $(if $(REHEARSE),--rehearse --replicates 100,)
+	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/pool_benchmark.py $(PAID_FLAG) $(if $(REHEARSE),--rehearse --replicates 100,)
 
 # The designer against the champion with its copy removed, on unseen judge
-# questions, repeated, under a hard dollar cap. Plan only unless GO=1 (paid) or
+# questions, repeated, with an estimated stopping threshold. Plan only unless GO=1 (paid) or
 # REHEARSE=1 (simulated, $0). Resumes from its log if stopped.
 headtohead:
-	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/headtohead.py $(if $(GO),--go,) $(if $(REHEARSE),--rehearse,) $(if $(BUDGET),--budget $(BUDGET),)
+	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/headtohead.py $(PAID_FLAG) $(if $(REHEARSE),--rehearse,) $(if $(BUDGET),--budget $(BUDGET),)
 
 # The same-budget experiment: a Predictor-guided search against a random-choice
 # one, each selecting on meridian-select and judged on meridian-judge. Prints the
 # plan and its price and stops; GO=1 spends. Resumes from the cache if stopped.
 experiment:
-	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/experiment.py $(if $(GO),--go,)
+	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/experiment.py $(PAID_FLAG)
 
 # Every published figure about the Predictor, regenerated from committed data.
 figures:
@@ -109,7 +117,7 @@ probe:
 # Measure the seed topologies only, on the configured provider. Three
 # candidates, roughly 500 model calls.
 baseline:
-	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/run_esp.py --generations 0 --out results
+	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/run_esp.py --seeds-only --out results
 
 # The full loop: measure, train, search free, pay for the elite.
 search:
@@ -119,7 +127,7 @@ search:
 # has been asked (esp/eval/fresh.py), twice each, at 10 documents a search, the
 # designer's shape, 2cc4 with its Researcher promoted, and the designer's shape
 # with every specialist promoted -- the control that separates structure from
-# model. Plans and prices only; GO=1 spends, each network under its own cap
+# model. Plans and prices only; GO=1 spends, each network with an estimated threshold
 # (about $0.70 in all at the headline's prices). Resumes from its logs.
 #
 # The models are pinned to the ones the committed runs used. With only an
@@ -131,13 +139,13 @@ REPLICATE_OUT ?= results/replication/fresh-2026-10/1-fresh
 replicate:
 	@export $(MEASURED_MODELS) ESP_SEARCH_RESULTS=10 ESP_PIN_MODELS=1 PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD; \
 	run() { python scripts/select_and_judge.py measure "$$@" --suite fresh --repeats 2 \
-	          --out $(REPLICATE_OUT) $(if $(GO),--go,); }; \
+	          --out $(REPLICATE_OUT) $(PAID_FLAG); }; \
 	run designer --budget 0.25 & a=$$!; \
 	run 2cc4 --label evolved --promote Researcher --budget 0.35 & b=$$!; \
 	run designer --label designer-promoted --promote ContractSpecialist \
 	    --promote DepotSpecialist --promote IncidentSpecialist --budget 0.45 & c=$$!; \
 	status=0; for pid in $$a $$b $$c; do wait $$pid || status=1; done; \
-	if [ -n "$(GO)" ]; then python scripts/select_and_judge.py summary $$(dirname $(REPLICATE_OUT)) \
+	if [ -n "$(PAID_FLAG)" ]; then python scripts/select_and_judge.py summary $$(dirname $(REPLICATE_OUT)) \
 	    --pair designer evolved --pair designer-promoted evolved \
 	    > $$(dirname $(REPLICATE_OUT))/summary.json && cat $$(dirname $(REPLICATE_OUT))/summary.json; fi; \
 	exit $$status
@@ -150,14 +158,14 @@ same-model:
 	PYTHONPATH=$$PWD python scripts/same_model_report.py $(if $(DIR),--dir $(DIR),)
 
 # The run behind it, on the settings it was measured with: plans and prices
-# only; GO=1 spends, each network under a $0.40 cap. SUITE=fresh asks the 40
+# only; GO=1 spends, each network with a $0.40 estimate. SUITE=fresh asks the 40
 # fresh questions. Writes to runs/same-model/ and resumes from its logs.
 SUITE ?= judge
 same-model-run:
 	@export $(MEASURED_MODELS) ESP_SEARCH_RESULTS=10 ESP_PIN_MODELS=1 PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD; \
 	out=runs/same-model/$(SUITE); \
 	run() { python scripts/select_and_judge.py measure "$$@" --suite $(SUITE) --repeats 2 \
-	          --out $$out --budget 0.40 $(if $(GO),--go,); }; \
+	          --out $$out --budget 0.40 $(PAID_FLAG); }; \
 	run designer & a=$$!; run 2cc4 --label 2cc4-nano & b=$$!; \
 	status=0; for pid in $$a $$b; do wait $$pid || status=1; done; exit $$status
 
@@ -208,13 +216,13 @@ autopsy:
 # for the penalty questions on both networks of the uncertainty study. Plan only
 # unless GO=1, about $0.07 at stage 8's prices; REPORT=1 reads results/trace/.
 trace:
-	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/trace_run.py $(if $(GO),--go,) $(if $(REPORT),--report,)
+	PYTHONPATH=$$PWD AGENT_TOOL_PATH=$$PWD python scripts/trace_run.py $(PAID_FLAG) $(if $(REPORT),--report,)
 
 # Phase B and C only: train the Predictor on whatever real evaluations are
 # cached, then evolve against it. Zero provider calls, so this runs with no
 # budget and no key at all.
 offline:
-	PYTHONPATH=$$PWD python scripts/offline_search.py --pool 2000
+	PYTHONPATH=$$PWD python scripts/offline_search.py --cache tests/fixtures/cache --pool 2000
 
 # Is the gate's verdict stable, or an artifact of one fold seed? Sweeps seeds
 # and shuffle counts over the committed measurements. Costs nothing, and exists

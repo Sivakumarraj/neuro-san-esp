@@ -9,7 +9,8 @@ and recorded results. This build is a private research preview.
 ## Local network comparison
 
 Use a trusted checkout on one computer. The local mode uses Qwen2.5 0.5B Instruct Q4_K_M on CPU.
-On Windows x64 with Python 3.12, run **Start-Local-ESP.cmd**. The script checks the default
+On Windows x64, complete the [native prerequisites](../README.md#quick-start)
+and run **Start-Local-ESP.cmd** from that Developer PowerShell session. The script checks the default
 environment and installs the optional CPU package. The Windows wrapper itself still needs a Windows test.
 On Linux or macOS, activate a clean Python 3.12 environment in the project root and run the following.
 A compatible CPU wheel is required for this installation method.
@@ -67,9 +68,11 @@ The reviewer is single-process. Run separate deployments for independent private
 ## Start on Windows
 
 1. Extract the entire ZIP into a short path such as `C:\ESP`. Open the extracted project folder.
-2. Double-click **Start-ESP.cmd**. On a fresh machine, install Python 3.12 with the Windows
-   Python launcher first. The first start creates a virtual environment and installs the
-   locked dependencies from the internet. Keep the console open while using the page.
+2. For a recorded demo, open `site/index.html` directly. For interactive search, install
+   Python 3.12 with the Windows launcher, Visual Studio C++ Build Tools and vcpkg.
+   Follow the [native setup](../README.md#quick-start) for JPEG and zlib. From that same
+   Developer PowerShell window run `.\Start-ESP.cmd` with internet access for the first
+   install. Keep the console open. After setup, double-click the launcher to restart.
 3. Leave **ESP search** selected and press **Start**. No provider account is required.
    Use **Download run data** to keep the prediction report.
 4. To see actual generation, select **Local reader** if available, or choose a provider.

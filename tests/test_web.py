@@ -857,17 +857,20 @@ def test_the_fallback_retry_is_charged_to_the_days_cap(client, monkeypatch):
     [1, 2, 3],
     "a string",
 ])
-def test_a_damaged_spend_file_never_500s_the_page(client, monkeypatch, tmp_path, saved):
-    """int() on a null raised under the budget lock and the day's requests
-    answered 500."""
+def test_damaged_spend_file_blocks_paid_work(client, monkeypatch, tmp_path, saved):
     path = tmp_path / "spend.json"
     if isinstance(saved, dict):
         saved = {**saved, "day": serve._today()}
     path.write_text(json.dumps(saved), encoding="utf-8")
     monkeypatch.setattr(serve, "SPEND_FILE", str(path))
     monkeypatch.setattr(serve, "_spend_day", {"day": None})
-    monkeypatch.setattr(serve, "_ask", lambda *a: ("J. Vasquez", {}, 1.0))
-    assert client.post("/ask", json={"question": "who manages D08?"}).status_code == 200
+    before = path.read_bytes()
+    monkeypatch.setattr(serve, "_ask", lambda *a: pytest.fail("unexpected spend"))
+    assert client.get("/ready").status_code == 503
+    assert client.get("/health").status_code == 200
+    assert client.post("/ask", json={"question": "who manages D08?"}).status_code == 503
+    assert not serve._charge_retry()
+    assert path.read_bytes() == before
 
 
 def test_an_ipv6_visitor_shares_one_hourly_allowance_across_their_slash_64():
@@ -1113,3 +1116,56 @@ def test_cli_defaults_to_private_loopback(monkeypatch):
     monkeypatch.setattr(uvicorn, "run", lambda app, **options: seen.update(options))
     assert serve.main() == 0
     assert seen["host"] == "127.0.0.1"
+
+
+@pytest.mark.parametrize("content", ["{", "{}", '{"day": "2026-01-01", "asked": -2}'])
+def test_unreadable_ledger_prevents_measurement(measuring, tmp_path, monkeypatch, content):
+    path = tmp_path / "spend.json"
+    path.write_text(content)
+    monkeypatch.setattr(serve, "SPEND_FILE", str(path))
+    monkeypatch.setattr(serve, "run_job", lambda *a: pytest.fail("unexpected work"))
+    payload = {"networks": [next(iter(serve.candidates()))]}
+    assert measuring.post("/api/measure", json=payload).status_code == 503
+    assert path.read_text() == content
+
+
+def test_missing_initialized_ledger_blocks_spend(client, monkeypatch, tmp_path):
+    path = tmp_path / "daily.json"
+    monkeypatch.setattr(serve, "SPEND_FILE", str(path))
+    monkeypatch.setattr(serve, "_ask", lambda *a: ("x", {}, 1.0))
+    assert client.post("/ask", json={"question": "q"}).status_code == 200
+    path.unlink()
+    assert client.post("/ask", json={"question": "q"}).status_code == 503
+
+
+def test_attempt_budget_gates_spending_and_readiness(client, monkeypatch, tmp_path):
+    from esp.service import attempt_budget
+
+    monkeypatch.setenv("ESP_ATTEMPT_DB", str(tmp_path / "budget.db"))
+    monkeypatch.setattr(serve, "_ask", lambda *a: pytest.fail("unexpected dispatch"))
+    assert client.get("/health").status_code == 200
+    assert client.get("/ready").status_code == 503
+    assert client.post("/ask", json={"question": "hello"}).status_code == 503
+    attempt_budget.initialize(0)
+    assert client.post("/ask", json={"question": "hello"}).status_code == 429
+    assert client.post("/api/measure", json={"networks": ["designer"]}).status_code == 429
+    assert serve._asked["count"] == 0
+    attempt_budget.set_limit(1)
+    assert client.get("/ready").status_code == 200
+
+
+def test_network_facing_operator_requires_budget_and_auth(monkeypatch, tmp_path):
+    import uvicorn
+
+    from esp.service import attempt_budget
+
+    monkeypatch.setenv("ESP_WEB_HOST", "0.0.0.0")
+    monkeypatch.setattr(serve, "key_problem", lambda *a: None)
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "")
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: pytest.fail("unsafe startup"))
+    monkeypatch.delenv(attempt_budget.ENV, raising=False)
+    assert serve.main() == 1
+    monkeypatch.setattr(serve, "ACCESS_TOKEN", "fake")
+    assert serve.main() == 1
+    monkeypatch.setenv(attempt_budget.ENV, str(tmp_path / "missing.db"))
+    assert serve.main() == 1

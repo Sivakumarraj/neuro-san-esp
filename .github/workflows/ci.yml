@@ -61,6 +61,8 @@ jobs:
       - run: pymarkdown --config .pymarkdownlint.yaml scan *.md docs/*.md
       # neuro-san's own validator over the served registries, as make validate runs it.
       - run: make hocon
+      - run: python -m scripts.esp_cli doctor
+      - run: python -m scripts.load_check --requests 80 --concurrency 8
       # No API key in CI: every test here is an offline property of the
       # genome, the scorer, the cache or the surrogate.
       - run: python -m pytest tests -q --cov --cov-report=term --cov-fail-under=85
@@ -68,10 +70,6 @@ jobs:
       # proves it still works on every push rather than taking it on trust. It
       # runs against the committed measurements in tests/fixtures/cache, so the
       # step can genuinely fail -- one that cannot fail proves nothing.
-      #
-      # This names --cache explicitly, so it is not the same command as
-      # `make offline`. The default path that `make offline` takes is covered
-      # by tests/test_offline_search.py, which runs above.
       - run: PYTHONPATH=$PWD python scripts/offline_search.py --cache tests/fixtures/cache --pool 200
 
   windows-lease:
@@ -98,4 +96,55 @@ jobs:
           "C_INCLUDE_PATH=$root/include" >> $env:GITHUB_ENV
           "LIBRARY_PATH=$root/lib" >> $env:GITHUB_ENV
       - run: pip install -e ".[dev]"
-      - run: python -m pytest -q tests/test_file_lock.py tests/test_lease_and_clock.py tests/test_web.py
+      - run: >-
+          python -m pytest -q tests/test_file_lock.py tests/test_lease_and_clock.py
+          tests/test_web.py tests/test_optimizer_safety.py tests/test_measure_tools.py
+          tests/test_review_distribution.py tests/test_attempt_budget.py
+      - name: Launch the reviewer in a fresh environment using the runtime lock
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\Start-ESP.cmd --check
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check the offline image without network access
+        run: |
+          docker compose --profile tools --profile reviewer config --quiet
+          docker build -t esp-offline .
+          docker run --rm --network none esp-offline
+          docker run --rm --network none -e ESP_ATTEMPT_DB=/app/state/attempts.sqlite3 esp-offline \
+            sh -ec "python -m esp.service.attempt_budget --init 0 && python -m scripts.budgeted_server --help"
+      - name: Check replay and verify paid routes are absent
+        run: |
+          docker build -f deploy/huggingface/Dockerfile -t esp-replay .
+          docker run -d --network none --name replay esp-replay
+          trap 'docker logs replay; docker rm -f replay' EXIT
+          docker exec -i replay python - <<'PY'
+          import json, time, urllib.error, urllib.request
+
+          base = "http://127.0.0.1:7860"
+          for attempt in range(60):
+              try:
+                  with urllib.request.urlopen(base + "/health", timeout=5) as response:
+                      assert json.load(response) == {"ok": True, "mode": "replay"}
+                  break
+              except urllib.error.URLError:
+                  if attempt == 59:
+                      raise
+                  time.sleep(1)
+          for path in ("/", "/replay"):
+              with urllib.request.urlopen(base + path, timeout=10) as response:
+                  assert response.read()
+          for path in ("/ask", "/api/measure"):
+              try:
+                  urllib.request.urlopen(base + path, data=b"{}", timeout=5)
+              except urllib.error.HTTPError as exc:
+                  assert exc.code == 404, (path, exc.code)
+              else:
+                  raise AssertionError(path)
+          PY

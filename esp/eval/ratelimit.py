@@ -26,6 +26,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from esp.eval import failover
+from esp.service import attempt_budget
 
 # Requests per minute for any model without a measured limit of its own.
 #
@@ -255,6 +256,11 @@ def reserve_attempt() -> None:
         if ATTEMPT_CAP and _stats["calls"] >= ATTEMPT_CAP:
             _stats["attempt_blocked"] = 1
             raise RuntimeError("ESP attempt budget exhausted")
+        try:
+            attempt_budget.reserve()
+        except (attempt_budget.Exhausted, attempt_budget.Unavailable):
+            _stats["attempt_blocked"] = 1
+            raise
         _stats["calls"] += 1
 
 
@@ -446,7 +452,7 @@ def paced(original, bucket_name, decide, is_async: bool, rpm: int, before=None):
                 # Async all the way down: neither the pacing wait nor the
                 # backoff may block the event loop the agents run on.
                 await bucket_for(bucket_name(self), rpm).acquire_async()
-                reserve_attempt()
+                await asyncio.to_thread(reserve_attempt)
                 try:
                     return await original(self, *args, **kwargs)
                 except Exception as exc:
@@ -478,6 +484,26 @@ def paced(original, bucket_name, decide, is_async: bool, rpm: int, before=None):
     return limited
 
 
+def guard_streams(driver) -> None:
+    """Cover LangChain streaming paths which can bypass _generate."""
+    if driver.__dict__.get("_esp_stream_guard"):
+        return
+    sync = getattr(driver, "_stream", None)
+    asynchronous = getattr(driver, "_astream", None)
+    if sync is not None:
+        def guarded(self, *args, **kwargs):
+            reserve_attempt()
+            yield from sync(self, *args, **kwargs)
+        driver._stream = guarded
+    if asynchronous is not None:
+        async def guarded_async(self, *args, **kwargs):
+            await asyncio.to_thread(reserve_attempt)
+            async for chunk in asynchronous(self, *args, **kwargs):
+                yield chunk
+        driver._astream = guarded_async
+    driver._esp_stream_guard = True
+
+
 def install(rpm: int = DEFAULT_RPM) -> bool:
     """Patch the Google chat model. Idempotent; returns False if unavailable."""
     quieten_fixed_sampling_warning()
@@ -506,6 +532,7 @@ def install(rpm: int = DEFAULT_RPM) -> bool:
             continue
         setattr(ChatGoogleGenerativeAI, method_name,
                 paced(original, current_model, decide, is_async, rpm, before))
+    guard_streams(ChatGoogleGenerativeAI)
     ChatGoogleGenerativeAI._esp_rate_limited = True
     return True
 
@@ -566,6 +593,7 @@ def install_others(rpm: int = DEFAULT_RPM) -> list[str]:
             if original is None:
                 continue
             setattr(client, method_name, paced(original, _model_of, decide, is_async, rpm))
+        guard_streams(client)
         client._esp_rate_limited = True
         patched.append(class_name)
 

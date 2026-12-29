@@ -53,10 +53,13 @@ Holm adjustment across four metrics within each set. Questions share records,
 and the analysis was exploratory. Counting time limits as incorrect on the 43
 questions attempted by both networks gives Designer 24 and 2cc4 25.
 
-The [cached replay](../results/verification/holdout/equal-budget.json) uses
+The historical cached replay used
 `scripts.budget_replay.replay(measurements.load(), seed)` for seeds 0 through 9.
 Each method gets eight starting measurements and one child evaluation. Mean
 selected fitness was 0.80592 for random search, 0.81270 for unguided evolution
 and 0.81591 for guided evolution. Guidance won once, tied eight times and lost
 once against unguided evolution. Seven distinct overlapping splits cannot
 establish a search advantage. This historical replay is separate from Gemini.
+The original export is unavailable. To inspect the current protocol offline, run
+`python -m scripts.budget_replay --seeds 10` in a clean checkout. It reports child
+fitness and any unreachable splits. Preserve that output separately from these earlier figures.
