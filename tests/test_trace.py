@@ -170,3 +170,36 @@ def test_nested_replies_never_become_the_network_answer():
     messages = _run()
     assert runner.read_reply(messages[:-1])[0] == ""
     assert runner.read_reply([*messages, messages[2]])[0] == "90875"
+
+
+@pytest.mark.parametrize("budget", ["nan", "inf", "-1"])
+def test_trace_rejects_invalid_thresholds(trace_run, budget):
+    with pytest.raises(SystemExit) as exc:
+        trace_run.main(["--budget", budget])
+    assert exc.value.code == 2
+
+
+def test_trace_reports_overrun_even_on_last_question(trace_run, monkeypatch, tmp_path, capsys):
+    from types import SimpleNamespace
+
+    import select_and_judge
+
+    for name in ("ESP_PROVIDER", "ESP_SEARCH_RESULTS", "ESP_DEFAULT_MODEL",
+                 "ESP_PIN_MODELS", "ESP_MODEL_TIERS"):
+        monkeypatch.setenv(name, "test")
+    monkeypatch.setattr(trace_run, "bootstrap", lambda: None)
+    monkeypatch.setattr(trace_run, "NETWORKS", [("designer", None, [])])
+    monkeypatch.setattr(trace_run, "stage8_hashes", lambda: {"designer": "test"})
+    monkeypatch.setattr(trace_run, "dollars_per_question", lambda: {"designer": 0.08})
+    task = trace_run.questions()[0]
+    monkeypatch.setattr(trace_run, "questions", lambda: [task])
+    contender = SimpleNamespace(label="designer", genome_hash="test", genome=None)
+    monkeypatch.setattr(select_and_judge, "contender_for", lambda *args: contender)
+    monkeypatch.setattr(runner, "write_network", lambda genome: "dummy")
+    monkeypatch.setattr(runner, "ask_messages", lambda *args: (_run(), 1.0))
+    monkeypatch.setattr(trace_run, "report", lambda *args: {})
+    args = ["--go", "--out", str(tmp_path), "--budget", "0.10"]
+    assert trace_run.main(args) == 1
+    assert "threshold exceeded" in capsys.readouterr().out
+    assert len(trace.read(tmp_path / "designer.jsonl")) == 1
+    assert trace_run.main(args) == 1

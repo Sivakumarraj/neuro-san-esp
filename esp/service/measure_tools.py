@@ -61,7 +61,7 @@ def resolve(wanted: list[str]) -> tuple[list[Candidate], list[str]]:
     """Networks by id, by full name, or by an unambiguous prefix of either.
 
     A model repeats what it was shown, and what it was shown is a name like
-    "mut:reassign_model Â· 3bf9c0" -- so the six-character hash alone, or the
+    "mut:reassign_model · 3bf9c0" -- so the six-character hash alone, or the
     name without it when only one network has that name, has to work too.
     """
     found, unknown = [], []
