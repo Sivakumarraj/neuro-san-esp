@@ -6,6 +6,7 @@ services:
       dockerfile: deploy/huggingface/Dockerfile
     restart: unless-stopped
     environment:
+      ESP_WEB_TRUST_PROXY: "0"
       ESP_WEB_BYOK: "1"
       ESP_WEB_REPLAY_ONLY: "0"
       ESP_WEB_TOKEN: ${ESP_WEB_TOKEN:-}

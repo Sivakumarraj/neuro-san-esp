@@ -126,8 +126,7 @@ evaluating is normal operation, not a failure.
 | --- | --- | --- |
 | `ESP_STATE` | `state` | population, per-day spend, exhausted models, lease |
 | `ESP_OPTIMIZER_CRON` | `0 * * * *` | overrides the schedule in the manifest |
-| `ESP_LEASE_SECONDS` | `3600` | how long a wake may hold the lease before it is considered dead |
-| `ESP_CACHE` | `.esp-cache` | evaluations keyed by genome hash, so a topology is never paid for twice |
+| `ESP_CACHE` | `.esp-cache` | cache entries require matching genome and evaluation inputs |
 | `ESP_RENDERED_NETWORKS` | `.esp-networks` | where candidates are rendered as HOCON; kept apart from `ESP_NETWORKS`, the operator's own networks |
 | `ESP_WORKERS` | `4` | task-level parallelism inside one candidate |
 | `ESP_MAX_EXECUTION_SECONDS` | `600` | per-agent budget; **must** cover queueing in the rate limiter, not just thinking |
@@ -147,8 +146,10 @@ per-minute limit.
 
 On the normal web command, `GET /health` reports process liveness and
 `GET /ready` reports whether job history initialized and has stayed available.
-The latter returns 503 after a detected history failure. It does not check
-provider availability, verify the spending ledger or make model calls.
+The latter returns 503 after a history failure or an invalid spending ledger.
+It does not contact providers. Back up the ledger with its `.initialized` marker.
+A missing file after initialization blocks paid work. If an entire volume disappears,
+the service cannot distinguish that loss from a first start. Check the mount before restart.
 
 The normal web command uses one Uvicorn worker. Keep one process per state
 directory, including during upgrades. Mount persistent local storage. Stop
@@ -200,10 +201,28 @@ away.
 this directory loses weeks of accumulated population and starts again from the
 seeds — the provider budget is what makes that expensive, not the compute.
 
-`$ESP_STATE/lease.json` stops two wakes overlapping. It expires after
-`ESP_LEASE_SECONDS`, and a corrupt lease is treated as a free one: better to
-risk one overlapped wake than to need a human to delete a file before the
-service will run again.
+The optimizer holds an OS writer lock through local preflight, evaluation and
+every save. Adoption takes the same lock. The OS releases it on process exit.
+The lease metadata is diagnostic. Never remove the guard file while a writer is active.
+Use one host with local storage. For changed inputs or legacy state, preserve the old
+directory and set a new `ESP_STATE`. Stop all earlier versions before upgrading.
+
+## Paid runs and recovery
+
+For plan-capable Make targets, pass `GO=1` on the command line only after reviewing
+the plan. Other values leave those targets in planning mode. Commands such as
+`make baseline`, `make search` and a scheduled wake are explicitly paid operations.
+The baseline evaluates the three seeds only. An incomplete batch exits nonzero.
+
+A head-to-head budget is an estimate checked before each batch. Enforce hard limits
+at the provider. On a daily quota stop, inspect saved partial results and reconcile
+known and unknown charges before resuming. Completed questions stay recorded.
+A threshold overrun returns a failure. Keep each log with its matching manifest.
+Changed tasks, repeats or network identities require a new output directory.
+
+A new paid workflow starts explicitly at leg 1. Continuations require the original
+commit, previous run ID and its matching archive. If state is missing or the branch
+has moved, stop and inspect the records. Never start a fresh leg as a retry.
 
 ## In a container
 

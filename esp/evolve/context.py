@@ -100,6 +100,9 @@ def prescribe(model: QuestionPredictor, genomes: list[Genome], tasks: list[Task]
 def strategy(context: Context, members: int = 3, max_iter: int = 60):
     """`prescribe` as a pool strategy: trained on the measured networks'
     visible answers, it scores the unmeasured ones for this context."""
+    if context.max_dollars_per_question is not None:
+        raise ValueError("pool splits lack per-question costs for a price cap")
+
     def score(known, unknown, seen, seed):
         model = QuestionPredictor(seed=seed, members=members, max_iter=max_iter)
         model.fit([m.observed({t.task_id for t in seen}) for m in known], seen)

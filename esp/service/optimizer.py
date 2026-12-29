@@ -25,6 +25,7 @@ from esp.evolve.loop import fitness, non_dominated, spend_axis
 from esp.genome.definition import DEFAULT_MODEL, Genome
 from esp.genome.mutations import InvalidMutant, mutate
 from esp.genome.seeds import SEEDS
+from esp.service import preflight
 from esp.service.state import Evaluated, Lease, ServiceState
 from esp.surrogate.outcomes import (
     NULL_TRIALS,
@@ -57,6 +58,7 @@ class WakeReport:
     # How this wake's candidates were chosen, in words. Empty on a wake that
     # spent its budget on seeds, because nothing was chosen.
     selection: str = ""
+    refused: bool = False
 
     def material(self) -> bool:
         """Whether a human needs to hear about this wake.
@@ -309,26 +311,25 @@ def wake(state: ServiceState | None = None, rng: random.Random | None = None,
 
     lease = Lease()
     owner = f"wake-{int(time.time())}"
-    if not lease.acquire(owner):
+    try:
+        acquired = lease.acquire(owner)
+    except OSError as exc:
+        return WakeReport(acquired=False, refused=True, stopped_because=f"state lock: {exc}")
+    if not acquired:
         held = lease.holder() or {}
-        # Say when it frees. A wake killed before its finally block leaves the
-        # lease held for its full duration, and an operator reading "another
-        # wake holds the lease" has no way to tell a busy service from a wedged
-        # one. It self-heals at the timeout either way; the message should say
-        # when.
-        remaining = max(0.0, lease.seconds - (time.time() - float(held.get("taken_at", 0))))
         return WakeReport(
             acquired=False,
-            note=(f"another wake holds the lease ({held.get('owner', 'unknown')}, "
-                  f"taken {held.get('taken_at_iso', '?')}); "
-                  f"it expires in {remaining / 60:.0f} min"))
+            note=(f"another writer holds the lease ({held.get('owner', 'unknown')}, "
+                  f"taken {held.get('taken_at_iso', '?')})"))
 
     try:
-        # Read only once the lease is held. Read before it, a wake that waited
-        # out the previous holder worked from the population as it was before
-        # that holder's last save, and wrote that stale copy back over it --
-        # dropping candidates that had already been paid for.
-        state = state if state is not None else ServiceState.load()
+        broken = preflight.failures(preflight.run_checks(state_dir=lease.path.parent))
+        if broken:
+            return WakeReport(acquired=True, refused=True, stopped_because=preflight.report(broken))
+        saved = ServiceState.load(lease.path.parent, repair=False)
+        if state is not None and state != saved:
+            return WakeReport(acquired=True, refused=True, stopped_because="stale supplied state")
+        state = saved if state is None else state
         state.wakes += 1
         state.last_wake = datetime.now(UTC).isoformat()
 
@@ -342,7 +343,7 @@ def wake(state: ServiceState | None = None, rng: random.Random | None = None,
         failover.prime(spent)
         usable = [model for model in fleet if model not in spent]
         if not usable:
-            state.save()
+            state.save(lease.path.parent, lease=lease)
             return WakeReport(acquired=True, generation=state.generation,
                               stopped_because="every model's daily budget is spent",
                               exhausted=spent,
@@ -400,11 +401,11 @@ def wake(state: ServiceState | None = None, rng: random.Random | None = None,
             done += 1
             # Saved per candidate, not per wake: the next interruption must not
             # cost an evaluation that has already been paid for.
-            state.save()
+            state.save(lease.path.parent, lease=lease)
 
         if done:
             state.generation += 1
-        state.save()
+        state.save(lease.path.parent, lease=lease)
 
         after = state.best()
         improved = bool(after and (best_before is None or after.fitness > best_before))

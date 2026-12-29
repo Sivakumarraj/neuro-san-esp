@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -67,12 +66,10 @@ def test_a_quota_error_is_raised_when_key_swaps_use_up_every_attempt(monkeypatch
 
 # ------------------------------------------------------------------ the lease
 
-def test_an_expired_holder_cannot_release_the_next_wakes_lease(tmp_path):
-    """A wake can outlive its lease. When it finished, it deleted the lease
-    file whoever held it, and a third wake started beside the second."""
+def test_repeated_release_cannot_release_the_next_wakes_lease(tmp_path):
     first = Lease(directory=tmp_path, seconds=0.05)
     assert first.acquire("wake-1")
-    time.sleep(0.1)
+    first.release()
     second = Lease(directory=tmp_path, seconds=0.05)
     assert second.acquire("wake-2")
 
@@ -104,8 +101,9 @@ def test_a_wake_reads_the_population_only_once_it_holds_the_lease(tmp_path, monk
         order.append("acquire")
         return real_acquire(self, owner)
 
-    def load(cls, directory=None):
+    def load(cls, directory=None, *, repair=False):
         order.append("load")
+        assert not repair
         raise RuntimeError("stop here")
 
     monkeypatch.setattr(state_module, "STATE_DIR", tmp_path)

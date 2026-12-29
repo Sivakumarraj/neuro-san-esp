@@ -614,7 +614,10 @@ def _input_digest(tasks: list[Task]) -> str:
 
 def evaluate(genome: Genome, tasks: list[Task] | None = None,
              use_cache: bool = True) -> Evaluation:
-    tasks = tasks or TASKS
+    if tasks is None:
+        tasks = TASKS
+    if not tasks:
+        raise ValueError("cannot evaluate an empty task suite")
     digest = genome.genome_hash()
     input_digest = _input_digest(tasks)
     cache_path = cache_path_for(genome, tasks)

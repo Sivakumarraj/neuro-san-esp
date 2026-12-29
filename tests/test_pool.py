@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +36,153 @@ def simulated(monkeypatch, tmp_path):
 
 def small_plan() -> pool.Plan:
     return pool.Plan(select=QUESTIONS, judge=SELECT[20:40], size=30, finalists=3, seed=5)
+
+
+@pytest.mark.parametrize("option,value", [
+    ("size", 0), ("select", -1), ("select", 0), ("select", 1), ("select", 61),
+    ("finalists", -1), ("finalists", 0), ("finalists", 121),
+    ("replicates", 0), ("permutations", -1),
+])
+def test_invalid_pool_dimensions_stop_before_live_preflight(monkeypatch, option, value):
+    from esp.service import preflight
+    from scripts import pool_benchmark
+
+    def unexpected(**kwargs):
+        pytest.fail("an invalid plan reached live preflight")
+
+    monkeypatch.setattr(preflight, "run_checks", unexpected)
+    with pytest.raises(SystemExit) as exc:
+        pool_benchmark.main(["--go", f"--{option}", str(value)])
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("fields", [
+    {"select": []}, {"select": SELECT[:1]}, {"judge": []}, {"judge": SELECT[:1]},
+    {"size": 0}, {"finalists": -1}, {"size": 4, "finalists": 5},
+])
+def test_invalid_pool_plan_rejected_by_library(fields):
+    with pytest.raises(ValueError):
+        pool.Plan(**fields)
+
+
+def test_empty_suite_does_not_dispatch_default_questions(simulated):
+    provider, genomes = simulated
+    with pytest.raises(ValueError, match="empty"):
+        runner.evaluate(genomes[0], [])
+    assert provider.question_runs == 0
+    assert runner.evaluate(genomes[0]).results
+
+
+@pytest.mark.parametrize("count,judge_runs", [(1, 2), (3, 3)])
+def test_plan_bounds_dispatches_with_designer_dedup(simulated, tmp_path, count, judge_runs):
+    provider, genomes = simulated
+    plan = pool.Plan(select=SELECT[:2], judge=SELECT[2:5], size=3, finalists=count)
+    pool.measure(plan, tmp_path, genomes[:3])
+    members = pool.load(tmp_path / "pool.json")
+    # Solo wins. Designer is added only when outside the finalists.
+    for i, member in enumerate(members):
+        member.right = {t.task_id: i == 0 for t in plan.select}
+    pool.judge(members, plan, tmp_path)
+    assert provider.question_runs == 6 + 3 * judge_runs
+    assert sum(plan.question_runs().values()) == 6 + 3 * judge_runs
+    assert "up to" in plan.describe()
+
+
+def test_wrong_number_of_genomes_stops_before_measurement(simulated, tmp_path):
+    provider, genomes = simulated
+    with pytest.raises(ValueError):
+        pool.measure(small_plan(), tmp_path, genomes[:-1])
+    assert provider.question_runs == 0
+
+
+def test_scored_half_spend_cannot_change_training_or_winner():
+    questions = SELECT[:2]
+    visible, _ = pool.split(questions)
+    a, b = sorted(noise_pool(2, 1), key=lambda m: m.genome_hash)
+    for member in (a, b):
+        member.right = {questions[0].task_id: True, questions[1].task_id: member is b}
+        member.dollars = 0.002
+    # Only b's second answer costs more. Both averages are below the penalty cap.
+    dear = replace(b, dollars=0.02)
+    assert b.observed(visible).dollars_per_question == dear.observed(visible).dollars_per_question
+    assert b.fitness_on(visible) == dear.fitness_on(visible)
+    for finalist in (b, dear):
+        found = pool.replicate([a, finalist], questions, "random", 1, budgets=(1,))
+        assert found[1] == pytest.approx(1 - 0.02 * 3 / 9)
+    assert b.fitness > dear.fitness  # full select costs still matter for a separate judge
+
+
+def test_callable_strategy_never_receives_held_out_answers_or_usage():
+    def score(known, unknown, seen, seed):
+        for m in known:
+            assert set(m.right) == {t.task_id for t in seen}
+            assert m.accuracy == pytest.approx(np.mean(list(m.right.values())))
+        for m in unknown:
+            assert not m.right and m.accuracy == 0
+        assert all(m.dollars == m.tokens == 0 for m in known + unknown)
+        return [0] * len(unknown)
+
+    pool.replicate(noise_pool(12, 3), QUESTIONS, score, seed=2, budgets=(1,))
+
+
+def test_split_pool_cannot_claim_to_enforce_a_price_cap():
+    from esp.evolve.context import Context, strategy
+
+    with pytest.raises(ValueError, match="cost"):
+        strategy(Context(max_dollars_per_question=0.01))
+
+
+def test_comparison_requires_the_measured_question_set():
+    with pytest.raises(ValueError, match="question"):
+        pool.compare(noise_pool(3, 3), SELECT[:30], replicates=1, permutations=1)
+
+
+def test_artifact_mode_survives_comparison_and_blocks_mixed_runs(tmp_path, capsys, monkeypatch):
+    from esp.service import preflight
+    from scripts import pool_benchmark
+
+    args = ["--size", "3", "--select", "2", "--finalists", "1",
+            "--replicates", "1", "--permutations", "1", "--out", str(tmp_path)]
+    assert pool_benchmark.main(["--rehearse", *args]) == 0
+    capsys.readouterr()
+    path = tmp_path / "pool.json"
+    raw = json.loads(path.read_text())
+    for name in ("pool", "judge", "compare", "totals"):
+        artifact = json.loads((tmp_path / f"{name}.json").read_text())
+        assert artifact["simulated"] is True
+        assert artifact["protocol_id"] == raw["protocol_id"] and raw["protocol_id"]
+        assert artifact["schema_version"] == raw["schema_version"] > 0
+    members = pool.load(path)
+    summary = pool.compare(members, SELECT[:2], replicates=1, permutations=1)
+    assert summary["simulated"] is True and summary["protocol_id"] == raw["protocol_id"]
+    assert pool_benchmark.main(["--compare", str(path), "--replicates", "1",
+                                "--permutations", "1"]) == 0
+    assert "simulated" in capsys.readouterr().out.lower()
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("mode mismatch reached a provider")
+
+    monkeypatch.setattr(preflight, "run_checks", unexpected)
+    monkeypatch.setattr(runner, "evaluate", unexpected)
+    with pytest.raises(SystemExit):
+        pool_benchmark.main(["--go", *args])
+    with pytest.raises(ValueError):
+        pool.judge(members, pool.Plan(select=SELECT[:2], size=3, finalists=1), tmp_path / "live")
+
+    legacy = tmp_path / "old.json"
+    legacy.write_text(json.dumps({"members": raw["members"]}))
+    old = pool.load(legacy)
+    assert pool.compare(old, SELECT[:2], replicates=1, permutations=1)["simulated"] is None
+    with pytest.raises(ValueError):
+        pool.compare(members + old, SELECT[:2], replicates=1, permutations=1)
+
+
+def test_bad_artifact_protocol_fails_closed(tmp_path):
+    path = tmp_path / "pool.json"
+    path.write_text(json.dumps({"members": [], "simulated": False,
+                                "schema_version": 1, "protocol_id": "another-protocol"}))
+    with pytest.raises(ValueError, match="protocol"):
+        pool.load(path)
 
 
 def test_the_pool_is_distinct_valid_networks_and_includes_the_seeds():

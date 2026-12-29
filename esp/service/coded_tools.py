@@ -31,7 +31,13 @@ class RunWake(CodedTool):
     def invoke(self, args: dict[str, Any], sly_data: dict[str, Any]) -> str:
         # Only wake may load mutable state, after taking the lease.
         report = wake(None)
-        state = ServiceState.load()  # read-only reporting
+        if report.refused:
+            return json.dumps({
+                "acquired": report.acquired, "evaluated_this_wake": 0,
+                "improved": False, "stopped_because": report.stopped_because,
+                "note": "refused to start",
+            })
+        state = ServiceState.load(repair=False) if report.acquired else ServiceState()
 
         best = state.best()
         payload = {

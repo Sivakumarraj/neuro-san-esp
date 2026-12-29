@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def race(directory: Path, racers: int = 8) -> list[int]:
     """Every racer released on the same instant, which is the case that broke."""
     winners: list[int] = []
+    holders = []
     lock = threading.Lock()
     barrier = threading.Barrier(racers)
 
@@ -42,12 +43,15 @@ def race(directory: Path, racers: int = 8) -> list[int]:
         if lease.acquire(f"wake-{n}"):
             with lock:
                 winners.append(n)
+                holders.append(lease)
 
     threads = [threading.Thread(target=go, args=(i,)) for i in range(racers)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
+    for lease in holders:
+        lease.release()
     return winners
 
 
@@ -75,47 +79,41 @@ def test_the_lease_is_exclusive_between_processes_not_only_threads(tmp_path):
         "import sys\n"
         "from pathlib import Path\n"
         "from esp.service.state import Lease\n"
-        "print('WON' if Lease(directory=Path(sys.argv[1])).acquire(sys.argv[2]) "
-        "else 'lost')\n", encoding="utf-8")
+        "lease = Lease(directory=Path(sys.argv[1]))\n"
+        "print('WON' if lease.acquire(sys.argv[2]) else 'lost', flush=True)\n"
+        "sys.stdin.readline()\n", encoding="utf-8")
 
     directory = tmp_path / "shared"
     directory.mkdir()
     running = [
         subprocess.Popen([sys.executable, str(script), str(directory), f"p{i}"],
-                         cwd=ROOT, stdout=subprocess.PIPE, text=True,
+                         cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                          env={**_PROCESS_ENV, "PYTHONPATH": str(ROOT)})
         for i in range(8)
     ]
-    outcomes = [p.communicate()[0].strip() for p in running]
-    assert outcomes.count("WON") == 1, outcomes
+    try:
+        outcomes = [p.stdout.readline().strip() for p in running]
+        assert outcomes.count("WON") == 1, outcomes
+        holder = running[outcomes.index("WON")]
+        holder.kill()
+        holder.wait(timeout=10)
+        # Process death frees the guard immediately, even with fresh metadata.
+        replacement = Lease(directory)
+        assert replacement.acquire("restart")
+        replacement.release()
+    finally:
+        for process in running:
+            process.communicate(timeout=10)
 
 
-def test_an_expired_lease_can_be_taken_by_exactly_one_wake(tmp_path):
-    """Expiry is what stops a crashed holder wedging the service forever. The
-    steal path is a race too, and has to be as exclusive as the fresh one."""
-    # A holder that died an hour ago: written directly, because `seconds`
-    # governs the acquirer's own expiry check, not the age of what it writes.
+def test_stale_metadata_does_not_block_a_new_wake(tmp_path):
+    """Only the OS lock determines ownership after a process exits."""
     (tmp_path / "lease.json").write_text(
         json.dumps({"owner": "dead-holder", "taken_at": time.time() - 7200,
                     "taken_at_iso": "1970-01-01T00:00:00+00:00"}),
         encoding="utf-8")
 
-    winners: list[int] = []
-    lock = threading.Lock()
-    barrier = threading.Barrier(8)
-
-    def go(n: int) -> None:
-        lease = Lease(directory=tmp_path, seconds=3600.0)
-        barrier.wait()
-        if lease.acquire(f"wake-{n}"):
-            with lock:
-                winners.append(n)
-
-    threads = [threading.Thread(target=go, args=(i,)) for i in range(8)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+    winners = race(tmp_path)
     assert len(winners) == 1, sorted(winners)
 
 

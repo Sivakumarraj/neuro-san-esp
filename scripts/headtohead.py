@@ -1,8 +1,8 @@
-"""The head-to-head: designer against champion, on unseen questions, capped.
+"""Compare designer and champion on unseen questions with an estimated spending threshold.
 
     make headtohead                 # the plan and its price; nothing is spent
     make headtohead REHEARSE=1      # the whole run against a simulated provider, $0
-    make headtohead GO=1            # measure for real, stopping at the cap
+    make headtohead GO=1            # measure for real, checking estimates between batches
 
 Models are pinned for the run (ESP_PIN_MODELS=1): an exhausted model stops it
 rather than being swapped. See esp/evolve/headtohead.py for why.
@@ -11,13 +11,11 @@ rather than being swapped. See esp/evolve/headtohead.py for why.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
 import sys
 import tempfile
-from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,7 +55,6 @@ def main(argv: list[str] | None = None) -> int:
 
     from esp.config import configured_provider
     from esp.eval.judge_plus import JUDGE_200
-    from esp.eval.runner import run_settings
     from esp.evolve import headtohead as h2h
     from esp.measure import SuiteError, load_suite
 
@@ -94,45 +91,11 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     log = h2h.Log(out / "runs.jsonl")
     print(f"\nlog: {log.path} ({len(log.rows)} chunk(s) already measured)")
-    if any(bool(row.get("rehearsal")) != args.rehearse for row in log.rows):
-        print("stopping: live and rehearsal results need separate --out directories",
-              file=sys.stderr)
+    try:
+        log.bind(plan, out / "run-manifest.json", suite, provider, args.rehearse)
+    except (ValueError, OSError) as exc:
+        print(f"stopping: {exc}", file=sys.stderr)
         return 1
-    if clash := log.clash(plan):
-        print(f"stopping: {clash}", file=sys.stderr)
-        return 1
-    manifest = out / "run-manifest.json"
-    identity = {
-        "schema": 1,
-        "suite": suite,
-        "task_count": len(plan.tasks),
-        "tasks_sha256": hashlib.sha256(
-            json.dumps([asdict(task) for task in plan.tasks], sort_keys=True).encode()
-        ).hexdigest(),
-        "repeats": plan.repeats,
-        "chunk_size": plan.chunk_size,
-        "provider": provider,
-        "rehearsal": args.rehearse,
-        "networks": {contender.label: contender.genome_hash for contender in plan.field_},
-        "settings": run_settings(),
-    }
-    if manifest.exists():
-        try:
-            saved = json.loads(manifest.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            saved = None
-        if saved != identity:
-            print("stopping: the run manifest differs; use a new --out directory",
-                  file=sys.stderr)
-            return 1
-    elif (args.tasks or args.pair != "legacy") and log.rows:
-        print("stopping: existing log has no manifest for this suite; use a new --out",
-              file=sys.stderr)
-        return 1
-    elif not log.rows:
-        with manifest.open("x", encoding="utf-8") as out_file:
-            json.dump(identity, out_file, indent=2)
-            out_file.write("\n")
     stopped = h2h.run(plan, measure, log, max_batches=args.max_batches)
     summary = h2h.summarise(log, plan)
     summary["provider"] = provider
@@ -146,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.rehearse:
         print("\nrehearsal: simulated answers, not a measurement.")
     # Unfinished is not success: a script or `make` reading the exit code must
-    # not take a run the cap or the provider stopped for a complete one.
+    # not take a run the threshold or the provider stopped for a complete one.
     return 0 if stopped == "done" else 1
 
 

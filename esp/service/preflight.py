@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from esp.config import (
     key_name_for,
@@ -47,7 +48,8 @@ class Check:
     fatal: bool = True
 
 
-def run_checks(root: Path | None = None, live: bool = False) -> list[Check]:
+def run_checks(root: Path | None = None, live: bool = False, *,
+               state_dir: Path | None = None) -> list[Check]:
     """Every check that can be made before a candidate is paid for.
 
     `live` adds one network call that asks the provider whether the key is
@@ -57,6 +59,7 @@ def run_checks(root: Path | None = None, live: bool = False) -> list[Check]:
     to discover from inside an agent.
     """
     root = root or Path(__file__).resolve().parent.parent.parent
+    state_dir = state_dir or STATE_DIR
     checks: list[Check] = []
 
     # Either provider satisfies this. neuro-san picks the client class from the
@@ -157,32 +160,30 @@ def run_checks(root: Path | None = None, live: bool = False) -> list[Check]:
     # State has to be writable before a wake spends eight minutes on a candidate
     # it will then be unable to record.
     try:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        probe = STATE_DIR / ".writable"
-        probe.write_text("", encoding="utf-8")
-        probe.unlink()
+        state_dir.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=state_dir, prefix=".writable-") as probe:
+            probe.write(b"1")
         writable = True
-        detail = str(STATE_DIR.resolve())
+        detail = str(state_dir.resolve())
     except OSError as exc:
         writable = False
-        detail = f"{STATE_DIR}: {exc}"
+        detail = f"{state_dir}: {exc}"
     checks.append(Check("state directory writable", writable, detail))
 
     # A population measured on one provider cannot be continued on another:
     # its children inherit a default model this run holds no key for, and its
     # fitness scores do not describe the same networks on the new provider.
-    # Reachable by adopting the committed Gemini measurements and then
-    # switching .env to Claude.
     from esp.service.state import ServiceState
 
     configured = provider_for(DEFAULT_MODEL)
     try:
-        population = ServiceState.load(STATE_DIR, repair=False).evaluated
-    except (OSError, ValueError, TypeError) as exc:
+        state = ServiceState.load(state_dir, repair=False)
+        population = state.evaluated
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
         # Reported, not raised: a preflight that dies on the thing it exists to
         # check tells the reader less than the check would have.
         checks.append(Check("population provider", False,
-                            f"{STATE_DIR}/state.json is unreadable: {exc}"[:200]))
+                            f"{state_dir}/state.json is unreadable: {exc}"[:200]))
     else:
         foreign = sorted({provider_for(record.model) or record.model
                           for record in population
@@ -190,9 +191,15 @@ def run_checks(root: Path | None = None, live: bool = False) -> list[Check]:
         checks.append(Check(
             "population provider", not foreign,
             f"all {configured}" if not foreign else
-            f"{STATE_DIR} holds measurements taken on {', '.join(foreign)}, and this "
+            f"{state_dir} holds measurements taken on {', '.join(foreign)}, and this "
             f"run is configured for {configured}. Measurements do not cross "
             "providers -- point ESP_STATE at a fresh directory and run make baseline"))
+
+        compatible = state.compatible()
+        checks.append(Check(
+            "population inputs", compatible,
+            "current" if compatible else
+            "historical or changed inputs are replay-only; use a fresh ESP_STATE"))
 
     # The demo mode in neuro-san-studio instructs generated agents to invent a
     # realistic-looking answer. Fitness would be measuring fabrication quality.

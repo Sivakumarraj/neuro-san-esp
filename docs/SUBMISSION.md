@@ -18,8 +18,9 @@ tokens, latency and available cost information.
 
 ## First review
 
-Start with the [private browser demo](REVIEWER.md). On Windows double-click
-**Start-ESP.cmd** and leave ESP search selected. The eight-way tie in the saved
+Start with the [private browser demo](REVIEWER.md). For a first review, open
+`site/index.html` from the checkout. For interactive use follow the
+[Windows build setup](REVIEWER.md#start-on-windows) and leave ESP search selected. The eight-way tie in the saved
 experiment shows why a predicted score alone cannot justify deployment.
 The next experiment should compare ESP with random search at equal cost on unseen tasks.
 

@@ -17,7 +17,7 @@ analysis never request credentials. The measured gates fit many small
 models, so each seed can take several minutes.
 
 ```powershell
-$py = Get-Content .esp-python-path
+$py = ".\.venv\Scripts\python.exe"
 $env:ESP_NO_DOTENV = "1"
 & $py -m scripts.three_way
 & $py -m scripts.three_way --status --seed 42
@@ -153,3 +153,5 @@ so report this policy change alongside the earlier timeout change.
 
 A stopped seed is incomplete. Do not rank methods from unfinished runs.
 Elapsed time and retry costs cannot be treated as matched across seeds.
+New journals record the failure time. Restarts use the same per-pair delay as a running
+supervisor. Older entries use the original file modification time.

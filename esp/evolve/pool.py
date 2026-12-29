@@ -27,9 +27,9 @@ need, for free. This is that, for neuro-san networks.
    answer the 200 judge questions they were never chosen on, compared question
    by question with an exact McNemar test.
 
-Fitness is `esp.eval.pricing.fitness_dollars`: accuracy, less dollars per
-question, less size. A pool member's value in the replicates is its measured
-fitness, so the replicates test choosing, not measuring.
+Replicates use accuracy less size on both halves. Only suite-wide costs
+are available, so including them would expose held-out information.
+Finalists for the separate judge use the full select suite's dollar fitness.
 """
 
 from __future__ import annotations
@@ -48,6 +48,7 @@ from esp.eval import accounting as usage
 from esp.eval import runner
 from esp.eval.judge_plus import JUDGE_200
 from esp.eval.pricing import estimate, fitness_dollars
+from esp.eval.rehearsal import SimulatedProvider
 from esp.eval.stats import paired
 from esp.eval.suites import SELECT
 from esp.eval.tasks import Task
@@ -63,6 +64,36 @@ BUDGETS = (10, 20, 40)
 # Planning figures; `describe` says they are estimates.
 CALLS_PER_QUESTION = 10
 ROOT = Path(__file__).resolve().parent.parent.parent
+SCHEMA_VERSION = 1
+PROTOCOL_ID = "pool-split-accuracy-size-v1"
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Unmarked pools are available for replay with unknown provenance."""
+
+    schema_version: int | None = None
+    simulated: bool | None = None
+    protocol_id: str | None = None
+
+    @classmethod
+    def read(cls, raw: dict) -> Provenance:
+        if not {"schema_version", "simulated", "protocol_id"} <= raw.keys():
+            return cls()
+        if (raw["schema_version"] != SCHEMA_VERSION or raw["protocol_id"] != PROTOCOL_ID
+                or not isinstance(raw["simulated"], bool)):
+            raise ValueError("incompatible pool protocol or simulation mode")
+        return cls(SCHEMA_VERSION, raw["simulated"], PROTOCOL_ID)
+
+
+def check_output(out_dir: Path, simulated: bool) -> Provenance:
+    """Refuse to resume or overwrite files from a different mode or protocol."""
+    expected = Provenance(SCHEMA_VERSION, simulated, PROTOCOL_ID)
+    for filename in ("pool.json", "judge.json", "compare.json", "totals.json"):
+        path = out_dir / filename
+        if path.exists() and Provenance.read(json.loads(path.read_text("utf-8"))) != expected:
+            raise ValueError(f"{path} has incompatible or unknown provenance. Use a fresh --out.")
+    return expected
 
 
 def tokens_per_question(root: Path = ROOT) -> tuple[int, int]:
@@ -124,9 +155,28 @@ class Plan:
     finalists: int = 8
     seed: int = POOL_SEED
 
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        if type(self.size) is not int or self.size < 1:
+            raise ValueError("pool size must be positive")
+        if type(self.finalists) is not int or not 1 <= self.finalists <= self.size:
+            raise ValueError("finalists must be between 1 and pool size")
+        split(self.select)
+        ids = [t.task_id for t in self.select + self.judge]
+        if not self.judge or len(set(ids)) != len(ids):
+            raise ValueError("select and judge need nonempty, distinct question sets")
+
+    def judge_limit(self) -> int:
+        """Designer is guaranteed among the finalists only if the entire pool advances."""
+        includes_designer = "designer_shaped" in list(SEEDS)[:self.size]
+        return self.finalists + int(self.finalists < self.size or not includes_designer)
+
     def question_runs(self) -> dict[str, int]:
+        self.validate()
         return {"pool (select questions)": self.size * len(self.select),
-                "judge (finalists and the designer)": (self.finalists + 1) * len(self.judge)}
+                "judge (finalists and the designer)": self.judge_limit() * len(self.judge)}
 
     def describe(self, models=("claude-haiku-4-5", "claude-sonnet-5",
                                "gemini-3.1-flash-lite")) -> str:
@@ -137,13 +187,15 @@ class Plan:
                  f"questions, then {self.finalists} finalists and the designer on "
                  f"{len(self.judge)} judge questions."]
         lines += [f"  {name}: {count:,} question-runs" for name, count in runs.items()]
-        lines.append(f"  total: {total:,} question-runs, about "
+        lines.append(f"  total: up to {total:,} question-runs, about "
                      f"{total * CALLS_PER_QUESTION:,} model calls and "
                      f"{total * low / 1e6:,.0f}M to {total * high / 1e6:,.0f}M tokens")
         for model in models:
             lines.append(f"  if every agent ran {model}: about "
                          f"${estimate(total * low, model):,.0f} to "
                          f"${estimate(total * high, model):,.0f}")
+        lines.append("Designer is judged once, even when already a finalist. "
+                     "Replicates use accuracy less size, excluding suite-wide costs.")
         lines.append(f"Estimates at {low:,} to {high:,} tokens a question, the range "
                      "committed runs have cost; the replicate searches afterwards "
                      "cost nothing.")
@@ -161,12 +213,22 @@ class Member:
     tokens: int
     dollars: float
     agents: int
+    provenance: Provenance = Provenance()
+
+    def _cost(self, only: set[str] | None) -> float:
+        # No per-question attribution. Use a zero cost penalty on either split.
+        return self.dollars / max(len(self.right), 1) if only is None else 0.0
 
     def observed(self, only: set[str] | None = None) -> Observed:
         right = self.right if only is None else {k: v for k, v in self.right.items()
                                                  if k in only}
-        return Observed(Genome.from_canonical(self.genome), right,
-                        self.dollars / max(len(self.right), 1))
+        return Observed(Genome.from_canonical(self.genome), right, self._cost(only))
+
+    def revealed(self, ids: set[str]) -> Member:
+        """A callable scorer gets only the outcomes the search has purchased."""
+        right = {k: v for k, v in self.right.items() if k in ids}
+        return replace(self, right=right, accuracy=sum(right.values()) / max(len(right), 1),
+                       dollars=0.0, tokens=0)
 
     @property
     def fitness(self) -> float:
@@ -176,8 +238,7 @@ class Member:
         """Fitness from the answers to `only` (every answer when None)."""
         answers = [v for k, v in self.right.items() if only is None or k in only]
         accuracy = float(np.mean(answers)) if answers else 0.0
-        return fitness_dollars(accuracy, self.dollars / max(len(self.right), 1),
-                               self.agents)
+        return fitness_dollars(accuracy, self._cost(only), self.agents)
 
 
 def split(tasks: list[Task]) -> tuple[set[str], set[str]]:
@@ -188,6 +249,8 @@ def split(tasks: list[Task]) -> tuple[set[str], set[str]]:
     better or worse than random, because the pool is fixed. Scoring on answers
     the search never saw removes that; only a real relationship survives."""
     ids = [t.task_id for t in tasks]
+    if len(ids) < 2 or len(set(ids)) != len(ids):
+        raise ValueError("select needs at least two distinct questions and no duplicates")
     return set(ids[0::2]), set(ids[1::2])
 
 
@@ -212,9 +275,18 @@ def _unmeasurable(path: Path, plan: dict) -> dict[str, str]:
 def measure(plan: Plan, out_dir: Path, genomes: list[Genome] | None = None) -> dict:
     """Measure every pool network on the select questions. Cached per network,
     so a stop for quota resumes where it stopped and never pays twice."""
+    plan.validate()
     out_dir = Path(out_dir)
+    provenance = check_output(out_dir, isinstance(runner.run_suite, SimulatedProvider))
     out_dir.mkdir(parents=True, exist_ok=True)
-    genomes = genomes or breed(plan.size, plan.seed)
+    if genomes is None:
+        genomes = breed(plan.size, plan.seed)
+    hashes = {g.genome_hash() for g in genomes}
+    if len(genomes) != plan.size or len(hashes) != plan.size:
+        raise ValueError("distinct genomes must match the planned pool size")
+    if (plan.judge_limit() == plan.finalists
+            and SEEDS["designer_shaped"]().genome_hash() not in hashes):
+        raise ValueError("judging the entire pool requires Designer within the planned size")
     described = {"size": plan.size, "select": len(plan.select), "seed": plan.seed}
     unmeasurable = _unmeasurable(out_dir / "pool.json", described)
     members, stopped, streak = [], None, {}
@@ -243,15 +315,25 @@ def measure(plan: Plan, out_dir: Path, genomes: list[Genome] | None = None) -> d
                               evaluation.agents))
     if stopped is None:
         unmeasurable.update(streak)
-    payload = {"plan": described, "measured": len(members), "stopped": stopped,
-               "unmeasurable": unmeasurable,
-               "members": [asdict(m) for m in members]}
+    payload = {**asdict(provenance), "plan": described, "measured": len(members),
+               "stopped": stopped, "unmeasurable": unmeasurable,
+               "members": [{k: v for k, v in asdict(m).items() if k != "provenance"}
+                           for m in members]}
     (out_dir / "pool.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
     return payload
 
 
 def load(path: Path) -> list[Member]:
-    return [Member(**m) for m in json.loads(Path(path).read_text())["members"]]
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    provenance = Provenance.read(raw)
+    return [Member(**m, provenance=provenance) for m in raw["members"]]
+
+
+def _provenance(members: list[Member]) -> Provenance:
+    sources = {m.provenance for m in members}
+    if len(sources) != 1:
+        raise ValueError("need a nonempty pool of a single protocol and simulation mode")
+    return sources.pop()
 
 
 def _network_scores(train: list[Member], candidates: list[Member], seed: int,
@@ -260,9 +342,9 @@ def _network_scores(train: list[Member], candidates: list[Member], seed: int,
     if len(train) < 6:
         return np.zeros(len(candidates))
     model = GradientBoostingRegressor(n_estimators=80, max_depth=2, random_state=seed)
-    model.fit(np.vstack([features(m.observed().genome) for m in train]),
+    model.fit(np.vstack([features(Genome.from_canonical(m.genome)) for m in train]),
               [m.fitness_on(visible) for m in train])
-    return model.predict(np.vstack([features(m.observed().genome) for m in candidates]))
+    return model.predict(np.vstack([features(Genome.from_canonical(m.genome)) for m in candidates]))
 
 
 # A strategy is one of STRATEGIES by name, or any function that scores the
@@ -284,13 +366,14 @@ def _choose(strategy: str | Scorer, known: list[Member], unknown: list[Member], 
         return list(rng.choice(len(unknown), size=min(k, len(unknown)), replace=False))
     seen = [t for t in tasks if t.task_id in visible]
     if callable(strategy):
-        scores = strategy(known, unknown, seen, seed)
+        scores = strategy([m.revealed(visible) for m in known],
+                          [m.revealed(set()) for m in unknown], seen, seed)
     elif strategy == "network":
         scores = _network_scores(known, unknown, seed, visible)
     else:
         model = QuestionPredictor(seed=seed, members=3, max_iter=60)
         model.fit([m.observed(visible) for m in known], seen)
-        genomes = [m.observed().genome for m in unknown]
+        genomes = [Genome.from_canonical(m.genome) for m in unknown]
         scores = model.fitness(genomes, seen,
                                optimism=1.0 if strategy == "question-ucb" else 0.0)
     # Ties broken at random, so a constant score is a random choice, not the
@@ -413,7 +496,12 @@ def compare(members: list[Member], tasks: list[Task], replicates: int = 200,
     The null costs at least as many replicates again as the observed run.
     `regret_closed` is the effect size: the share of random choice's regret
     that the strategy removes."""
-    top = max(m.fitness_on(split(tasks)[1]) for m in members)
+    provenance = _provenance(members)
+    visible, scored = split(tasks)
+    expected = visible | scored
+    if any(m.right.keys() != expected for m in members):
+        raise ValueError("comparison questions must match the measured pool")
+    top = max(m.fitness_on(scored) for m in members)
     names = [_name(s) for s in strategies]
     # Ten a permutation at least: with fewer the spread within a permutation
     # is estimated too loosely, and on noise pools the unadjusted interval
@@ -428,7 +516,8 @@ def compare(members: list[Member], tasks: list[Task], replicates: int = 200,
     found = run(members, replicates, 0)
     nulls = ([run(permuted(members, draw), per_permutation, 10_000 * (draw + 1))
               for draw in range(permutations)] if "random" in names else [])
-    summary: dict = {"replicates": replicates, "permutations": len(nulls),
+    summary: dict = {**asdict(provenance), "objective": "accuracy less size",
+                     "replicates": replicates, "permutations": len(nulls),
                      "per_permutation": per_permutation, "pool": len(members),
                      "pool_best": top,
                      "uncertainty": "against a permutation null, outcomes shuffled across "
@@ -471,15 +560,23 @@ def compare(members: list[Member], tasks: list[Task], replicates: int = 200,
 
 
 def finalists(members: list[Member], count: int) -> list[Member]:
+    if not 1 <= count <= len(members):
+        raise ValueError("finalists must be between 1 and the number measured")
     return sorted(members, key=lambda m: -m.fitness)[:count]
 
 
 def judge(members: list[Member], plan: Plan, out_dir: Path) -> dict:
     """The best by select fitness, and the designer's shape, on the judge set."""
+    plan.validate()
+    provenance = check_output(Path(out_dir), isinstance(runner.run_suite, SimulatedProvider))
+    if _provenance(members) != provenance:
+        raise ValueError("pool provenance does not match judge mode")
     designer = SEEDS["designer_shaped"]()
     chosen = [Genome.from_canonical(m.genome) for m in finalists(members, plan.finalists)]
     if designer.genome_hash() not in {g.genome_hash() for g in chosen}:
         chosen.append(designer)
+    if len(chosen) > plan.judge_limit():
+        raise ValueError("judge stage exceeds the planned question count")
     judged, stopped = {}, None
     for genome in chosen:
         try:
@@ -506,7 +603,7 @@ def judge(members: list[Member], plan: Plan, out_dir: Path) -> dict:
     # Every finalist is tested against the designer's shape: one family.
     for digest, adjusted in holm({d: c["p"] for d, c in comparisons.items()}).items():
         comparisons[digest]["p_holm"] = adjusted
-    result = {"stopped": stopped, "designer": key, "judged": judged,
+    result = {**asdict(provenance), "stopped": stopped, "designer": key, "judged": judged,
               "vs_designer": comparisons}
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     (Path(out_dir) / "judge.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
