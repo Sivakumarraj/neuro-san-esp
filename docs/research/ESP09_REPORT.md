@@ -19,6 +19,6 @@ The mean gap to the best panel member was 2.73 points. Among the 480 rejected sl
 
 ## Consequences
 
-The fixed six-worker design scored 529/576. Its 3,456 final worker invocations exceeded guided search's 3,120, while its design required no automated search. The guided audit added 112,288 worker invocations on top of 23,472 search calls. No measured savings or general search advantage follows from these data. The next test should vary the tie-break rule on new tasks with less dominant initial networks, keeping proposal pools fixed for the ranking analysis.
+The fixed six-worker design scored 529/576. Its 3,456 final worker invocations exceeded guided search's 3,120, while its design required no automated search. The guided audit added 112,288 worker invocations on top of 23,472 search calls. No measured savings or general search advantage follows from these data. The [follow-up](TIE_RESULTS.md) tested the tie-break rule on new tasks with less dominant initial networks. It found no reliable advantage.
 
 [Protocol](EXPERIMENT_PROTOCOL.md) · [Baselines](BASELINE_COMPARISON.md) · [Diversity](ABLATION_STUDIES.md) · [Limits](THREATS_TO_VALIDITY.md) · [Reproduction](REPRODUCTION_GUIDE.md) · [Research sources](RELATED_WORK.md)
