@@ -47,3 +47,11 @@ For [equal-cost scheduling](SCHEDULE_RESULTS.md), run `python -m research.check_
 assertions enabled. Then use `python -m esp.schedule --out runs/scheduling-replay` with a fresh
 directory. Repeat the command to resume verified seed files after interruption. Compare the full
 digest with [the saved summary](../../experiments/schedule/summary.json).
+
+To check [size transfer](TRANSFER_RESULTS.md) without model dependencies, use
+`python -m research.check_transfer`. This re-executes the workers and checks prediction
+errors, selection misses and disagreement against the reference. To refit the six models
+with scikit-learn 1.9.1 in the full environment, use a fresh output path and run
+`python -m research.transfer --out runs/transfer-replay.json`. The recorded data digest is
+`ad26036991f43966632eda69450e1fc9970ea99271d6fb1c31d63847d0e6fa2c`.
+Compare predictions as well as aggregate results if platform floating point differences occur.

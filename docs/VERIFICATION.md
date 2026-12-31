@@ -67,3 +67,11 @@ switching, saved history after reload and a second export. Before the changes th
 returned 404, the diagnostics tab was absent and mixing output folders overwrote a summary.
 Scheduling records retain their original source hash. The output guard changes the module hash
 for new runs. Compare the data digest, protocol and summary when replaying to a fresh folder.
+
+The Windows fresh runtime lock and Linux container checks passed on fd44f02. They do not
+change the native build prerequisites on the author's machine. The updated wheel reproduced
+the scheduling digest from an empty environment outside the source checkout using --no-deps.
+The transfer refit matched the full saved JSON with scikit-learn 1.9.1. A separate check
+re-executed the training and evaluation workers and recomputed the primary interval.
+The focused research, reviewer, documentation and distribution selection passed 35 tests
+with one platform skip. These counts overlap the other runs.

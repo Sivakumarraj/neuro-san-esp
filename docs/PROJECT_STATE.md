@@ -25,4 +25,7 @@ random and first tie-breaking was inconclusive. The evidence and policy are sepa
 Start with [verification](VERIFICATION.md) and [next actions](NEXT_ACTIONS.md).
 The [scheduling study](research/SCHEDULE_RESULTS.md) compares four search policies with identical
 worker costs. It retained equal rewards on every guided and random final case.
+The [size-transfer test](research/TRANSFER_RESULTS.md) compares six predictors on disjoint
+network sizes and task batches. Lower score error did not ensure better selections.
+The allocation reviewer now exposes cost and uncertainty diagnostics and local run history.
 The owner authorized GitHub main integration. Paid calls, deployment and direct submission remain outside scope.

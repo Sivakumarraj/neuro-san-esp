@@ -45,6 +45,12 @@ On withheld scheduling chains the predictor's mean absolute error was 7.77 perce
 points, compared with 7.48 for the training mean. Scheduling diagnostics alone required
 546,816 additional worker calls. These are rule-based worker visits. No API savings were established.
 
+The [size-transfer test](docs/research/TRANSFER_RESULTS.md) asked a separate question on
+allocation tasks. Training on smaller trees reduced three-neighbor error to 6.42 percentage
+points versus 8.68 for the training mean. Gradient boosting reached 4.46 points yet missed
+a better option on five of eleven panels. The disagreement rule flagged none of the
+three-neighbor predictor's four missed choices.
+
 The [recovery study](docs/research/DECISION_AWARE_RECOVERY.md) used eight synthetic scenarios.
 Pair-aware recovery solved five and harmed one. The [SDK checks](docs/neuro-san-integration.md)
 include a mock echo and a single local reader response that failed strict grading.
@@ -68,6 +74,7 @@ fresh directory from PowerShell with the following commands.
 ```powershell
 python -m research.check_evidence
 python -m research.check_schedule
+python -m research.check_transfer
 python -m esp.schedule --out runs/scheduling-replay
 ```
 

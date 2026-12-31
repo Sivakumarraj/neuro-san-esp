@@ -11,6 +11,7 @@
 | Handoff | README, docs/research, screenshots and Start-ESP09.cmd | See VERIFICATION.md. |
 | Tie-break follow-up | esp/ties.py, experiments/ties | 24 new seeds. Random tie-breaking gained five cases over first-choice selection. The paired interval includes zero. |
 | Scheduling | esp/schedule.py, research/check_schedule.py, experiments/schedule | 24 new seeds, 2,496 distinct cases. Guided and random returned identical final rewards at matched cost. |
-| Reviewer follow-up | esp/review*, esp/schedule.py, research/browser_check.py | Retained local run history, cost frontier and selective risk. Regression tests reject mixed study folders. |
+| Reviewer follow-up | esp/review modules, esp/schedule.py, research/browser_check.py | Retained local run history, cost frontier and selective risk. Regression tests reject mixed study folders. |
+| Size and depth transfer | research/transfer.py, research/check_transfer.py, experiments/transfer.json | Six predictors across 198 distinct trees. The gate accepted all eleven evaluation panels. |
 
-The full installation still needs native Windows build prerequisites. See NEXT_ACTIONS.md.
+Hosted Windows installation passed at fd44f02. Local native prerequisites remain missing.

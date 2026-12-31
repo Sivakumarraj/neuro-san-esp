@@ -19,6 +19,7 @@ jobs:
           python -m research.check_evidence
           python -m research.reconcile
           python -m research.check_schedule
+          python -m research.check_transfer
           python -m esp.schedule --out runs/scheduling
           python - <<'PY'
           import json

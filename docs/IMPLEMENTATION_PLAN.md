@@ -23,6 +23,8 @@ publication.
 7. [x] Freeze equal-call scheduling at 9dc920d, implement at 0c8607a and independently verify
    targets, splits, charged calls and selected leaders. See [scheduling](research/SCHEDULE_RESULTS.md).
 8. [ ] Integrate into GitHub main under the subsequent authorization and verify hosted checks.
+9. [x] Add and test saved run history, output isolation, cost frontier and predictor diagnostics.
+10. [x] Freeze a size-transfer test at e70bb8a and evaluate six predictors on distinct trees.
 
 Review focus: accidental oracle access, stale results, repeated task IDs, duplicate structures and hidden
 evaluation costs.

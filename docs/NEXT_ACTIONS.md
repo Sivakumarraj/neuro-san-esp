@@ -5,17 +5,17 @@ Then follow [the reproduction guide](research/REPRODUCTION_GUIDE.md).
 
 ## Highest-value experiment
 
-The [matched-cost study](research/SCHEDULE_RESULTS.md) found identical final rewards for guided
-and random search. Before another optimization trial, measure how often different trees produce
-distinct answers on development cases. Then freeze a new task distribution and new seeds.
-Keep the measured outcomes here out of model selection.
+The [transfer study](research/TRANSFER_RESULTS.md) measured distinct rewards and found that
+model disagreement flagged none of four missed decisions. Test a predictor of expected regret
+against disagreement on an independently frozen task distribution. Include a fixed audit
+allowance, price the fallback and keep every existing evaluation set out of model selection.
 
 ## Remaining engineering and research work
 
-- Rebuild the complete pinned environment on a machine with native Pillow prerequisites.
-  Validate the source dependency, Linux and Windows CI, type checks and coverage after installation.
-- Quantify transfer across tasks, network sizes and topology families. Compare stronger surrogates,
-  evaluate calibration of abstention and audit an affordable random sample of rejections.
+- Hosted builds exercised the pinned Pillow source on Linux and Windows. On this Windows PC,
+  full installation still requires native build tools. Verify local installation and type checks.
+- Extend the size and topology tests to transfer across task families. Audit a random sample of
+  rejections at an affordable budget.
 - Benchmark a real provider separately if authorized. Preserve original journals with their exact source.
   No API credit or publication is implied by the current work.
 - Exercise real evolved networks against hand designs in Neuro-SAN. Validate semantic import and export.
