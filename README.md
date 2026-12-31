@@ -19,9 +19,36 @@ methods selected identical finalists for all three seeds.
 
 ## ESP-09 decision lab
 
-The [offline study](docs/research/ESP09_REPORT.md) asks whether the predictor discarded
-stronger networks. Guided and random search both solved 526 of 576 fresh allocation cases.
-Both kept the same initial network on every seed. These results concern deterministic workers.
+[Research report (PDF)](docs/research/ESP09-Research-Report.pdf) ·
+[Five-minute review (PDF)](docs/research/ESP09-Five-Minute-Review.pdf) ·
+[Verification record](docs/VERIFICATION.md) · [Open questions](docs/NEXT_ACTIONS.md)
+
+**Did predictive screening help?** On the new scheduling task, guided and random search
+each solved **1,018 of 1,152** final cases with the same worker budget. They kept the shared
+initial leader on 18 of 24 seeds. Even when their trees differed, all final rewards matched.
+The results give no evidence of a general advantage for either method.
+
+| Deterministic experiment | Guided | Random search | What the comparison controls |
+| --- | --: | --: | --- |
+| [Allocation](docs/research/ESP09_REPORT.md) | 526/576 | 526/576 | 12 seeds, eight shared starts and eight new evaluations |
+| [Weaker starts](docs/research/TIE_RESULTS.md) | 1,014/1,152 | 1,029/1,152 | 24 new seeds, first predicted maximum, unequal worker costs |
+| [Scheduling](docs/research/SCHEDULE_RESULTS.md) | 1,018/1,152 | 1,018/1,152 | 24 new seeds, 36,864 search calls and 4,608 final calls per method |
+
+In the [original simulation](research/esp09/comparison.json), nine of twelve guided decisions
+discarded a proposal with a higher search score. None beat the eventual search leader.
+On independent allocation audit cases, a rejected proposal beat the choice in 50 of 96 rounds.
+Widening the panels increased that count to 62 and solved 525/576 final cases. Randomizing
+predicted ties in the weaker-start study solved 1,019/1,152. Its paired 95% interval versus
+first choice ranged from −0.43 to +1.39 percentage points.
+
+On withheld scheduling chains the predictor's mean absolute error was 7.77 percentage
+points, compared with 7.48 for the training mean. Scheduling diagnostics alone required
+546,816 additional worker calls. These are rule-based worker visits. No API savings were established.
+
+The [recovery study](docs/research/DECISION_AWARE_RECOVERY.md) used eight synthetic scenarios.
+Pair-aware recovery solved five and harmed one. The [SDK checks](docs/neuro-san-integration.md)
+include a mock echo and a single local reader response that failed strict grading.
+Keep those checks separate from the search results and from live model evaluation.
 
 From this directory, use Python 3.12 with no additional packages for the allocation lab.
 
@@ -31,6 +58,15 @@ python -m esp.review serve --out experiments/allocation
 ```
 
 Open <http://127.0.0.1:8765> and choose Decisions. Inspect seed 601, round 1.
+The browser shows the first allocation study. Check the scheduling records and rerun in a
+fresh directory from PowerShell with the following commands.
+
+```powershell
+python -m research.check_evidence
+python -m research.check_schedule
+python -m esp.schedule --out runs/scheduling-replay
+```
+
 For a fresh replay, see the [reproduction guide](docs/research/REPRODUCTION_GUIDE.md).
 Read the [limits](docs/research/THREATS_TO_VALIDITY.md) and [AI disclosure](docs/ai-assistance.md).
 

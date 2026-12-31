@@ -1,7 +1,7 @@
 # AI assistance
 
 Siva Kumar Raju used OpenAI Codex to inspect the prior implementation, reconcile historical records, design
-and implement the allocation study, write tests, analyse evidence, review code and draft the submission.
+and implement allocation and scheduling studies, write tests, analyse evidence, review code and draft the submission.
 Additional automated agents checked the plan, references and implementation. The code review was
 model-assisted. No external peer review is claimed.
 

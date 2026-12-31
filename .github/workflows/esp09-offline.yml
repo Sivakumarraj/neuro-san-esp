@@ -18,12 +18,15 @@ jobs:
           python -m esp.review benchmark --out runs/check
           python -m research.check_evidence
           python -m research.reconcile
+          python -m research.check_schedule
+          python -m esp.schedule --out runs/scheduling
           python - <<'PY'
           import json
           from pathlib import Path
           def result(path):
               return json.loads(Path(path, "summary.json").read_text())["digest"]
           assert result("runs/check") == result("experiments/allocation")
+          assert result("runs/scheduling") == result("experiments/schedule")
           PY
       - name: Exercise the local browser workflow
         run: |

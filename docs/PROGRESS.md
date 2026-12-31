@@ -10,5 +10,6 @@
 | Model evidence | apps/web, tests/test_local_model.py, experiments/local-reader.json | FLAN-T5 through the SDK returned a name plus extra text. The strict grade is false. |
 | Handoff | README, docs/research, screenshots and Start-ESP09.cmd | See VERIFICATION.md. |
 | Tie-break follow-up | esp/ties.py, experiments/ties | 24 new seeds. Random tie-breaking gained five cases over first-choice selection. The paired interval includes zero. |
+| Scheduling | esp/schedule.py, research/check_schedule.py, experiments/schedule | 24 new seeds, 2,496 distinct cases. Guided and random returned identical final rewards at matched cost. |
 
 The full installation still needs native Windows build prerequisites. See NEXT_ACTIONS.md.

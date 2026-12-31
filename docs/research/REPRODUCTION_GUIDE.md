@@ -39,6 +39,11 @@ python -m research.neuro_probe
 
 The historical script regenerates simulated evidence in research/esp09. The three-way runner writes under runs/three-way-v2/simulation. To audit a new version, first compare the generated reports with the saved reference decisions. The reconciliation command intentionally checks the original, frozen references. Never point the simulation at live journals. The SDK echo probe requires o200k_base cached for tiktoken and uses the SDK's mock model.
 
-For browser smoke tests, install Playwright in a separate environment with Chrome and run `python -m research.browser_check screenshots`. The source ZIP contains tracked files only. Run the full Git-dependent suite from the local research branch.
+For browser smoke tests, install Playwright in a separate environment with Chrome and run `python -m research.browser_check screenshots`. Run the Git-dependent suite from a Git checkout.
 
 For the separate [tie-break experiment](TIE_RESULTS.md), run `python -m esp.ties` in a fresh extracted copy. This writes a new experiments/ties set and prints its digest. It does not change the initial benchmark.
+
+For [equal-cost scheduling](SCHEDULE_RESULTS.md), run `python -m research.check_schedule` with
+assertions enabled. Then use `python -m esp.schedule --out runs/scheduling-replay` with a fresh
+directory. Repeat the command to resume verified seed files after interruption. Compare the full
+digest with [the saved summary](../../experiments/schedule/summary.json).

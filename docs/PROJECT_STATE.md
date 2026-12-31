@@ -1,6 +1,6 @@
 # ESP-09 project state
 
-The local research branch is research/esp09-submission. The starting checkout was d1cb334.
+The research branch was integrated into main at b25db51 on top of e109293. The starting checkout was d1cb334.
 The study code is e0da181. The data and reviewer were added at ffa9da4.
 Review fixes, controlled recovery and independent replay checks are in 4053ccf.
 Local model grading was corrected at 368d9f4. The original checkouts are unchanged.
@@ -23,4 +23,6 @@ random and first tie-breaking was inconclusive. The evidence and policy are sepa
 12-seed benchmark shown in the playground.
 
 Start with [verification](VERIFICATION.md) and [next actions](NEXT_ACTIONS.md).
-No live inference study, paid call, push, external submission or deployment was made.
+The [scheduling study](research/SCHEDULE_RESULTS.md) compares four search policies with identical
+worker costs. It retained equal rewards on every guided and random final case.
+The owner authorized GitHub main integration. Paid calls, deployment and direct submission remain outside scope.

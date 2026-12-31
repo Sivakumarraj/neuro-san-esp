@@ -5,10 +5,10 @@ Then follow [the reproduction guide](research/REPRODUCTION_GUIDE.md).
 
 ## Highest-value experiment
 
-The [tie-break stress test](research/TIE_RESULTS.md) has been run. Random search used more
-worker invocations than either guided policy. Compare methods at equal invocation budgets on
-a new task family. Freeze the new protocol before outcome generation. Never tune on the old
-test tasks. Include unseen topology families and keep audit calls separate from the search.
+The [matched-cost study](research/SCHEDULE_RESULTS.md) found identical final rewards for guided
+and random search. Before another optimization trial, measure how often different trees produce
+distinct answers on development cases. Then freeze a new task distribution and new seeds.
+Keep the measured outcomes here out of model selection.
 
 ## Remaining engineering and research work
 

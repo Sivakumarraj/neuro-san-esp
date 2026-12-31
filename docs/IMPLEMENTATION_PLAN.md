@@ -14,12 +14,15 @@ publication.
    changes and keep final cases sealed until selection.
 4. [x] Serve saved rounds, a network editor and new measured runs via a loopback-only client. Check invalid
    inputs, errors, offline export, phone and desktop. Check wheel replay and local CI commands. Hosted
-   execution remains open.
+   execution is tracked separately in VERIFICATION.md.
 5. [x] Publish no external material. Include evidence, negative findings, slides, a report and commands in the
    local handoff. Track remaining framework requirements in NEXT_ACTIONS.md.
 
 6. [x] Freeze a fresh test of tied predictions. Verify independent seeds and inspect fixed-panel
    diagnostics separately from the full trajectories. See [results](research/TIE_RESULTS.md).
+7. [x] Freeze equal-call scheduling at 9dc920d, implement at 0c8607a and independently verify
+   targets, splits, charged calls and selected leaders. See [scheduling](research/SCHEDULE_RESULTS.md).
+8. [ ] Integrate into GitHub main under the subsequent authorization and verify hosted checks.
 
 Review focus: accidental oracle access, stale results, repeated task IDs, duplicate structures and hidden
 evaluation costs.
