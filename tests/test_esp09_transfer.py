@@ -22,6 +22,9 @@ def test_disagreement_and_abstention():
     preds = {"neighbor": [0.2, 0.7], "mean": [0.1, 0.5]}
     assert t.disagreement(preds) == pytest.approx(0.1)
     assert t.risk([{"spread": 0.2, "miss": True}, {"spread": 0.05, "miss": False}], 0.1) == {
-        "accepted": 1, "misses": 0, "risk": 0.0, "coverage": 0.5
+        "accepted": 1,
+        "misses": 0,
+        "risk": 0.0,
+        "coverage": 0.5,
     }
     assert t.risk([{"spread": 0.2, "miss": True}], 0.1)["risk"] is None
