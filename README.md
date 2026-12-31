@@ -54,6 +54,8 @@ three-neighbor predictor's four missed choices.
 The [recovery study](docs/research/DECISION_AWARE_RECOVERY.md) used eight synthetic scenarios.
 Pair-aware recovery solved five and harmed one. The [SDK checks](docs/neuro-san-integration.md)
 include a mock echo and a single local reader response that failed strict grading.
+The CLI recognizes all 326 unchanged allocation exports. Neuro-SAN validated both the
+first guided choice and the hand design. This checks the configuration only.
 Keep those checks separate from the search results and from live model evaluation.
 
 From this directory, use Python 3.12 with no additional packages for the allocation lab.

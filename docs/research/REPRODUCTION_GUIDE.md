@@ -33,6 +33,7 @@ python -m research.historical
 foreach ($s in 42,43,44) { python -m scripts.three_way --simulate --seed $s }
 python -m research.reconcile
 python -m esp.review export 01003 | Set-Content -Encoding utf8 sample.hocon
+python -m esp.review import sample.hocon
 python -m neuro_san.client.hocon_validator_cli sample.hocon
 python -m research.neuro_probe
 ```

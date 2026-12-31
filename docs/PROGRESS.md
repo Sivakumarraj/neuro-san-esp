@@ -13,5 +13,6 @@
 | Scheduling | esp/schedule.py, research/check_schedule.py, experiments/schedule | 24 new seeds, 2,496 distinct cases. Guided and random returned identical final rewards at matched cost. |
 | Reviewer follow-up | esp/review modules, esp/schedule.py, research/browser_check.py | Retained local run history, cost frontier and selective risk. Regression tests reject mixed study folders. |
 | Size and depth transfer | research/transfer.py, research/check_transfer.py, experiments/transfer.json | Six predictors across 198 distinct trees. The gate accepted all eleven evaluation panels. |
+| Allocation HOCON restoration | esp/review.py, tests/test_esp09_import.py | All 326 exports round-tripped. Neuro-SAN validated the first guided choice and the hand design. |
 
 Hosted Windows installation passed at fd44f02. Local native prerequisites remain missing.

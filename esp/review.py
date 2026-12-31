@@ -10,6 +10,7 @@ import platform
 import subprocess
 import time
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -154,6 +155,23 @@ def batch(folder: Path, seeds, steps: int, cancel=lambda: False):
     return result
 
 
+@lru_cache(maxsize=1)
+def _export_index():
+    # Index trusted exports only. Never resolve includes, substitutions or tool classes.
+    exports = {network(k).to_hocon().rstrip("\r\n"): k for k in space()}
+    if len(exports) != len(space()):
+        raise ValueError("Ambiguous allocation network exports")
+    return exports
+
+
+def import_tree(text: str) -> str:
+    if len(text.encode("utf8")) <= 65536:
+        key = _export_index().get(text.removeprefix("\ufeff").replace("\r\n", "\n").rstrip("\n"))
+        if key is not None:
+            return key
+    raise ValueError("Expected an unchanged allocation export under the same model settings")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -162,6 +180,8 @@ def main(argv=None):
     bench.add_argument("--seed", type=int, default=601)
     bench.add_argument("--count", type=int, default=12)
     bench.add_argument("--steps", type=int, default=8)
+    restore = sub.add_parser("import", help="Recognize an unedited ESP allocation HOCON export")
+    restore.add_argument("path", type=Path)
     for cmd in ("run", "validate", "export"):
         p = sub.add_parser(cmd)
         p.add_argument("key", choices=None, help="Five digits, e.g. 11111")
@@ -175,7 +195,14 @@ def main(argv=None):
 
         serve(args.out, args.port)
         return
-    if args.cmd == "benchmark":
+    if args.cmd == "import":
+        try:
+            with args.path.open("rb") as stream:
+                key = import_tree(stream.read(65537).decode("utf8"))
+        except (OSError, ValueError) as error:
+            ap.error(str(error))
+        result = dict(key=key, genome=network(key).canonical())
+    elif args.cmd == "benchmark":
         if not 1 <= args.count <= 64:
             ap.error("Choose 1-64 seeds")
         result = batch(args.out, range(args.seed, args.seed + args.count), args.steps)

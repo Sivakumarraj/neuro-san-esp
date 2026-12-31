@@ -14,6 +14,19 @@ topology and instructions. It does not implement those Python rules under a lang
 evolved and hand networks using live inference. General HOCON import, semantic equivalence and
 interoperability with later SDK releases remain unverified.
 
+## Allocation HOCON round trip
+
+The CLI recognizes all 326 unedited allocation exports under the current model and budget
+settings. It compares the full file against known outputs, allowing a UTF-8 byte-order mark,
+Windows line endings and trailing newlines. The input limit is 65,536 bytes. This operation
+never evaluates HOCON includes, imports Python classes or dispatches a provider. Changes to the
+model, instructions, tools or caller structure must match a valid generated export exactly.
+
+The SDK validator accepted 01300 (the seed 601 first guided choice) and 11111 (the fixed
+hand design). Both restored the original tree key. All 326 keys passed the programmatic
+round-trip test. These checks establish structural identity only. The SDK validator was run
+on two of the exports in this comparison.
+
 See [reproduction](research/REPRODUCTION_GUIDE.md) and [upstream snapshot notes](audit/UPSTREAM.md).
 
 ## Local model check

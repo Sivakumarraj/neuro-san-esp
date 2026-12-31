@@ -75,3 +75,9 @@ The transfer refit matched the full saved JSON with scikit-learn 1.9.1. A separa
 re-executed the training and evaluation workers and recomputed the primary interval.
 The focused research, reviewer, documentation and distribution selection passed 35 tests
 with one platform skip. These counts overlap the other runs.
+
+Six importer and HTTP tests passed. The importer compared all 326 valid allocation exports,
+rejected edited and oversized input and recovered a PowerShell file with a byte-order mark.
+The Neuro-SAN 0.7.5 validator accepted exported trees 01300 and 11111.
+For test counts and coverage on subsequent commits see the
+[main workflow](https://github.com/Sivakumarraj/neuro-san-esp/actions/workflows/ci.yml?query=branch%3Amain).
