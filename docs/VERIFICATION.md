@@ -81,3 +81,8 @@ rejected edited and oversized input and recovered a PowerShell file with a byte-
 The Neuro-SAN 0.7.5 validator accepted exported trees 01300 and 11111.
 For test counts and coverage on subsequent commits see the
 [main workflow](https://github.com/Sivakumarraj/neuro-san-esp/actions/workflows/ci.yml?query=branch%3Amain).
+
+The Windows launcher ran with Python 3.14.11 while another service occupied 8765. It bound a
+different port on 127.0.0.1 and printed the actual address. The health response and summary
+matched the expected digest and 50 missed guided rounds. A separate binding test checks
+that the CLI respects a fixed port when fallback is disabled.

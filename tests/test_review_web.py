@@ -97,3 +97,17 @@ def test_cross_study_output_is_rejected_before_any_write(tmp_path):
             action()
         assert path.read_text() == '{"protocol":"other"}'
         assert not (tmp_path / "25.json").exists()
+
+
+def test_launcher_falls_back_only_for_occupied_ports(tmp_path):
+    from esp.review_web import bind_reviewer
+
+    with server(tmp_path, 0) as existing:
+        port = existing.server_port
+        with pytest.raises(OSError):
+            bind_reviewer(tmp_path, port, False)
+        with bind_reviewer(tmp_path, port, True) as alternate:
+            assert alternate.server_address[0] == "127.0.0.1"
+            assert alternate.server_port != port
+    with bind_reviewer(tmp_path, port, True) as available:
+        assert available.server_port == port

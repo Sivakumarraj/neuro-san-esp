@@ -8,6 +8,6 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-echo Open http://127.0.0.1:8765 in a browser. Press Ctrl+C here to stop.
-python -m esp.review serve --out experiments/allocation
+echo Open the local address printed below. Press Ctrl+C here to stop.
+python -m esp.review serve --out experiments/allocation --fallback-port
 if errorlevel 1 pause

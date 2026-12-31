@@ -11,6 +11,16 @@ def test_all_exported_trees_are_unambiguous():
         assert import_tree(network(key).to_hocon()) == key
 
 
+def test_offline_export_explains_missing_sdk(monkeypatch, capsys):
+    def missing(self):
+        raise ModuleNotFoundError("not installed", name="neuro_san")
+
+    monkeypatch.setattr(type(network("01300")), "to_hocon", missing)
+    with pytest.raises(SystemExit):
+        main(["export", "01300"])
+    assert "Neuro-SAN" in capsys.readouterr().err
+
+
 def test_import_rejects_edits_and_accepts_powershell_line_endings(tmp_path, capsys):
     text = network("01300").to_hocon()
     for bad in (

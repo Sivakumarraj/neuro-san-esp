@@ -11,10 +11,12 @@ python -m esp.review benchmark --out runs/check
 python -m research.check_evidence
 python -m research.reconcile
 python -m esp.decision_recovery
-python -m esp.review serve --out experiments/allocation
+python -m esp.review serve --out experiments/allocation --fallback-port
 ```
 
-Open http://127.0.0.1:8765 and stop with Ctrl+C. Set a different local port with --port if needed. On Windows, Start-ESP09.cmd launches this reviewer. The other launchers still target the original ESP project.
+Open the address printed by the server and stop with Ctrl+C. The default port is 8765.
+With --fallback-port the reviewer chooses a free local port if the requested one is busy.
+On Windows, Start-ESP09.cmd enables this automatically. The other launchers still target the original ESP project.
 
 ## Verification
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -59,6 +60,11 @@ def history(folder: Path):
         except (OSError, AttributeError, ValueError, TypeError, RecursionError):
             invalid += 1
     return dict(seeds=seeds, invalid=invalid)
+
+
+class ReviewerServer(HTTPServer):
+    # Windows SO_REUSEADDR can allow two listeners to bind the same port.
+    allow_reuse_address = False
 
 
 def server(folder: Path, port: int):
@@ -172,12 +178,23 @@ def server(folder: Path, port: int):
             except (TypeError, KeyError, ValueError, RecursionError):
                 self.send(400, dict(error="Check the network, job number and fault settings."))
 
-    return HTTPServer(("127.0.0.1", port), Handler)
+    return ReviewerServer(("127.0.0.1", port), Handler)
 
 
-def serve(folder: Path, port: int):
+def bind_reviewer(folder: Path, port: int, fallback: bool):
+    try:
+        return server(folder, port)
+    except OSError as exc:
+        if not fallback or (
+            exc.errno != errno.EADDRINUSE and getattr(exc, "winerror", None) != 10048
+        ):
+            raise
+        return server(folder, 0)
+
+
+def serve(folder: Path, port: int, fallback: bool = False):
     if not (folder / "summary.json").exists():
         batch(folder, range(601, 613), 8)
-    with server(folder, port) as httpd:
+    with bind_reviewer(folder, port, fallback) as httpd:
         print(f"Open http://127.0.0.1:{httpd.server_port}/", flush=True)
         httpd.serve_forever()

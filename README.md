@@ -62,10 +62,11 @@ From this directory, use Python 3.12 with no additional packages for the allocat
 
 ```powershell
 $env:ESP_NO_DOTENV = '1'
-python -m esp.review serve --out experiments/allocation
+python -m esp.review serve --out experiments/allocation --fallback-port
 ```
 
-Open <http://127.0.0.1:8765> and choose Decisions. Inspect seed 601, round 1.
+Open the printed address (normally <http://127.0.0.1:8765>) and choose Decisions.
+On Windows, `Start-ESP09.cmd` also selects a free port if needed. Inspect seed 601, round 1.
 Use [Diagnostics](docs/screenshots/esp09/desktop-diagnostics.png) to compare predictor errors
 or include audit and search work in the cost frontier. Reproduce saves local runs. Decisions
 can reopen up to 64 recent checkpoints after a browser or server restart.

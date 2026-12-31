@@ -155,10 +155,21 @@ def batch(folder: Path, seeds, steps: int, cancel=lambda: False):
     return result
 
 
+def export_tree(key: str) -> str:
+    try:
+        return network(key).to_hocon()
+    except ModuleNotFoundError as error:
+        if error.name != "neuro_san":
+            raise
+        raise ValueError(
+            "HOCON export and import require Neuro-SAN. See docs/research/REPRODUCTION_GUIDE.md"
+        ) from error
+
+
 @lru_cache(maxsize=1)
 def _export_index():
     # Index trusted exports only. Never resolve includes, substitutions or tool classes.
-    exports = {network(k).to_hocon().rstrip("\r\n"): k for k in space()}
+    exports = {export_tree(k).rstrip("\r\n"): k for k in space()}
     if len(exports) != len(space()):
         raise ValueError("Ambiguous allocation network exports")
     return exports
@@ -188,12 +199,13 @@ def main(argv=None):
         p.add_argument("--case", type=int, default=601100)
     serve = sub.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--fallback-port", action="store_true", help="Use a free port if busy")
     serve.add_argument("--out", type=Path, default=Path("runs/allocation"))
     args = ap.parse_args(argv)
     if args.cmd == "serve":
         from esp.review_web import serve
 
-        serve(args.out, args.port)
+        serve(args.out, args.port, args.fallback_port)
         return
     if args.cmd == "import":
         try:
@@ -210,7 +222,10 @@ def main(argv=None):
         if args.key not in space():
             ap.error("Invalid network")
         if args.cmd == "export":
-            print(network(args.key).to_hocon())
+            try:
+                print(export_tree(args.key))
+            except ValueError as error:
+                ap.error(str(error))
             return
         result = (
             network(args.key).canonical()
