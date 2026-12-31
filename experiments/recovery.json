@@ -1,0 +1,662 @@
+[
+  {
+    "scenario": "irrelevant",
+    "method": "none",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "random",
+    "actions": [
+      2
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "fixed",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "uncertainty",
+    "actions": [
+      2
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "impact",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "single-voi",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "pair-aware",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "irrelevant",
+    "method": "oracle",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "none",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "random",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "fixed",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "uncertainty",
+    "actions": [
+      2
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "impact",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "single-voi",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "pair-aware",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "confident",
+    "method": "oracle",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "none",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "random",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "fixed",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "uncertainty",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "impact",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "single-voi",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "pair-aware",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "single-insufficient",
+    "method": "oracle",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "none",
+    "actions": [],
+    "budget": 2,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "random",
+    "actions": [
+      0
+    ],
+    "budget": 2,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "fixed",
+    "actions": [
+      0
+    ],
+    "budget": 2,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "uncertainty",
+    "actions": [
+      0
+    ],
+    "budget": 2,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "impact",
+    "actions": [
+      0
+    ],
+    "budget": 2,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "single-voi",
+    "actions": [],
+    "budget": 2,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "pair-aware",
+    "actions": [
+      0,
+      1
+    ],
+    "budget": 2,
+    "spend": 2,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "joint",
+    "method": "oracle",
+    "actions": [
+      0,
+      1
+    ],
+    "budget": 2,
+    "spend": 2,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "none",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "random",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "fixed",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "uncertainty",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "impact",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "single-voi",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "pair-aware",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "harmful-retry",
+    "method": "oracle",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "none",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "random",
+    "actions": [
+      2
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "fixed",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "uncertainty",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "impact",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "single-voi",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "pair-aware",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "fallback",
+    "method": "oracle",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "none",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "random",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "fixed",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "uncertainty",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "impact",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "single-voi",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "pair-aware",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "exhausted",
+    "method": "oracle",
+    "actions": [],
+    "budget": 0,
+    "spend": 0,
+    "correct": false,
+    "harmful": false
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "none",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "random",
+    "actions": [
+      1
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "fixed",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "uncertainty",
+    "actions": [
+      2
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": true,
+    "harmful": false
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "impact",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "single-voi",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "pair-aware",
+    "actions": [
+      0
+    ],
+    "budget": 1,
+    "spend": 1,
+    "correct": false,
+    "harmful": true
+  },
+  {
+    "scenario": "misleading-estimate",
+    "method": "oracle",
+    "actions": [],
+    "budget": 1,
+    "spend": 0,
+    "correct": true,
+    "harmful": false
+  }
+]

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP-09 • Decision lab</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f3;color:#152f33;font:15px/1.5 system-ui;margin:0}
+header{background:#0b3339;color:white;padding:19px 0;border-bottom:4px solid #69d7ad}
+main,header>div{width:min(1160px,93%);margin:auto}
+.row,nav,header>div,.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header>div,.bar{justify-content:space-between}
+header b{font-size:19px;letter-spacing:1px}header span{color:#97e6cc}
+small,.muted{color:#50676b;font-size:13px}h1{font:normal clamp(32px,4.4vw,55px)/1.12 Georgia;margin:32px 0 8px;letter-spacing:-1.5px}
+h2{font-size:19px;margin:0 0 10px}p{margin:7px 0 14px}
+nav{margin:24px 0 20px;border-bottom:1px solid #ccd7d5;gap:22px}
+button,select,input{border:1px solid #b4c5c5;border-radius:6px;background:white;color:#15343b;font:inherit;padding:8px 12px;max-width:100%}
+button{font-weight:600;cursor:pointer}button:hover{background:#e4f4ee}button:disabled{opacity:.5}
+nav button{background:none;border:0;border-radius:0;padding:9px 0;border-bottom:3px solid transparent;color:#526568}
+nav button[aria-pressed=true]{color:#007453;border-color:#008662}
+.primary{background:#006c56;color:white;border:1px solid #006c56}.primary:hover{background:#004335}
+article{background:white;padding:22px;border-radius:12px;border:1px solid #dce4df;min-width:0}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:18px}
+label{display:grid;gap:3px;font-size:13px;font-weight:600}select,input{font-size:15px;font-weight:400}
+strong{color:#006852}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+th{color:#587074;font-size:12px;font-weight:600}td,th{padding:10px 6px;border-bottom:1px solid #eef1ef}td:first-child,th:first-child{text-align:left}
+td button{font:600 14px monospace;padding:5px 8px}tr.sel{background:#e5f7ef}
+.meter{height:10px;background:#e9efed;border-radius:4px;overflow:hidden;min-width:65px}.meter i{display:block;height:100%;background:#417784}
+.sel .meter i{background:#008868}.accent{background:#e2f4ec;color:#084d40;padding:16px;border-radius:8px;margin:14px 0}
+#graph svg{width:100%;max-height:235px}#edit{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+#status{color:#913e23;font-weight:600}#status:empty{display:none}footer{padding:26px 0 40px}a{color:#046555}
+section[hidden]{display:none}.scroll{overflow:auto}#rounds select{max-width:158px}#rounds{align-items:flex-end}
+@media(max-width:780px){.grid{grid-template-columns:1fr}nav{gap:14px;font-size:14px}article{padding:14px}td,th{padding:9px 4px;font-size:13px}
+header span{font-size:12px}h1{margin-top:24px}label{flex:1}#rounds select{max-width:130px}.row{gap:9px}input{width:120px}}
+</style></head><body>
+<header><div><b>ESP / 09 &nbsp; · &nbsp; Decision lab</b><span>● &nbsp; Offline &nbsp; / &nbsp; Deterministic agents</span></div></header>
+<main><h1>Which networks did we overlook?</h1>
+<p class="muted" id="meta">Loading measured runs…</p>
+<nav><button aria-pressed="true">Benchmark</button><button>Decisions</button><button>Network lab</button><button>Reproduce</button></nav>
+<p role="status" id="status"></p>
+<section><div class="grid"><article><h2>Final accuracy</h2><p class="muted">Exact solutions on unseen allocation problems</p>
+<div class="scroll"><table><thead><tr><th>Method</th><th>Solved</th><th>Accuracy</th><th>0–100%</th></tr></thead><tbody id="final"></tbody></table></div>
+<p class="muted" id="budget"></p></article>
+<article><h2>Rejection audit</h2><p id="miss"></p><div id="beats" class="accent"></div>
+<p id="spread"></p><button class="primary" id="explore">Inspect a decision →</button></article></div>
+<article style="margin-top:16px"><h2>How to read the comparison</h2>
+Each worker packs orders under a weight limit. An independent exact solver grades the returned load. Search sees its own training answers. The audit grades discarded options only after search stops. The fixed designs use no search. These results apply to a single task family and do not measure language models.</article>
+</section>
+<section hidden>
+<div class="row" id="rounds"><label>Run seed<select id="seed"></select></label><label>Policy<select id="arm"><option value="guided">Guided</option><option value="diverse">Diverse</option></select></label><label>Round<select id="step"></select></label><button id="next">Next round →</button><button id="download">Export seed</button></div>
+<div class="grid"><article><h2>Selected and rejected proposals</h2>
+<p class="muted">Open a tree to run it in the network lab. Audit scores use 32 separate cases.</p>
+<div class="scroll"><table><thead><tr><th>Tree</th><th>Predicted</th><th>Spread</th><th>Audit</th><th>Decision</th></tr></thead><tbody id="pool"></tbody></table></div>
+<div class="accent" id="finding"></div></article>
+<article><h2>Best search score by round</h2><div id="curve"></div><p id="detail"></p>
+<p class="muted">The predictor averages three nearby measured networks. Spread is their standard deviation, not a confidence interval. Ties go to the earliest proposal.</p></article></div>
+</section>
+<section hidden><div class="grid"><article><div class="bar"><h2>Delegation tree</h2><b id="tree"></b></div><div id="graph"></div>
+<p class="muted">Choose each worker’s parent or turn it off. The Value worker starts every run. Changing a parent changes which orders a child inherits.</p><div id="edit"></div>
+<div class="row"><label>Case number<input type="number" id="job" min="0" max="1000000000" value="601100"></label>
+<label>Inject timeout<select id="fail"></select></label><label>Retry budget<select id="retry"><option>0</option><option>1</option></select></label></div><p></p>
+<button class="primary" id="run">Execute network</button></article>
+<article><h2>Execution trace</h2><div id="trace">Execute a network to see its actual result.</div></article></div></section>
+<section hidden><div class="grid"><article><h2>Run a new comparison</h2><p>Each seed runs five search methods, two fixed designs and two rejection audits. A repeated seed reopens its saved checkpoint.</p>
+<div class="row"><input id="newseed" type="number" min="0" max="1000000" value="700" aria-label="New run seed"><button class="primary" id="start">Start search</button><button id="stop" disabled>Cancel</button></div>
+<p id="progress" role="status"></p><button id="export">Export benchmark summary</button></article>
+<article><h2>Reproduce the benchmark</h2><p>From the ESP repository, use Python 3.12 or later and a fresh output directory.</p><code style="overflow-wrap:anywhere" id="command"></code><p class="muted" style="overflow-wrap:anywhere" id="id"></p></article></div></section>
+<footer class="muted">ESP-09 &nbsp; / &nbsp; Independent research by Siva Kumar Raju &nbsp; · &nbsp; Local execution only</footer></main><script src="/review.js"></script></body></html>

@@ -1,0 +1,54 @@
+# Local verification
+
+Runs were performed on Windows, CPython 3.12.13. Results below overlap and must not be added.
+The original test environment uses existing installed dependencies. It is not a clean installation of the lock.
+
+## Test record
+
+| Command or check | Outcome |
+| --- | --- |
+| Original d1cb334 archive, python -m pytest tests -q | 1,321 passed, 9 skipped, 2 failed. Missing .git broke tracked file counts and git check-ignore. |
+| Both failures in a checkout | Both passed without changing the original tests. |
+| Checkout, python -m pytest tests -vv --tb=short | 1,326 passed and 9 skipped in 1,017.62 s. This run collected the first three new tests before later changes. |
+| Offline modules, docs, package, distribution and Git regressions | 39 passed, 1 skipped. |
+| python -m pytest tests/test_local_model.py tests/test_web.py tests/test_three_way.py -q | 122 passed after the strict-grade change. |
+| python -m ruff check esp tests apps scripts research | Passed. Both changed JavaScript files passed node --check. |
+| Chrome via Playwright | 1350 × 900 and 390 × 844. Inspected choices, exported JSON, edited tree, injected timeout, retried and ran new search. |
+| Hardware and transport | Local Windows x86-64. No external model calls. Independent smoke test with installed Neuro-SAN 0.7.5. |
+
+The nine skips cover the absent private Gemini archive, POSIX file locking, six GNU Make cases
+and Linux devcontainer behavior. Browser screenshots are in docs/screenshots/esp09.
+The browser check covers the new reviewer. The older BYOK web page was syntax and API tested only.
+
+## Research and review
+
+The historical script wrote an identical decision-traces.jsonl to the untracked local research copy.
+The original three-way simulation was rerun for each seed, then compared on all 36 decisions.
+A separate model-assisted reviewer replayed the paired experiment. The reviewer identified ignored
+simulation inputs, unchecked summaries, hard-coded round counts and a test that included the incumbent.
+The submitted fixes include the original reports and regression cases for altered summaries and seed 605.
+
+The independent enumeration in research/check_evidence.py agreed with all 1,248 solver targets.
+Run the [reproduction commands](research/REPRODUCTION_GUIDE.md) to check the digest and comparisons.
+A fresh environment loaded the allocation lab from the wheel installed with --no-deps.
+The experiment returned the same digest without the SDK. This proves only the standard-library workflow.
+
+## Build, security and limitations
+
+The sdist and wheel built locally. The full Windows installation failed building the pinned Pillow source
+without MSVC. The existing development environment uses Pillow 13.0.0 and differs from the lock.
+Do not treat the local test environment as a patched deployment.
+The pip-audit check covered 121 PyPI pins with no findings reported.
+It omitted the separately pinned Pillow source and did not verify the entire installed environment.
+See [security notes](../SECURITY.md) before using model or deployment features.
+
+No external security testing, paid services, GitHub-hosted CI or Linux container validation occurred.
+The local server restricts Host and Origin, binds loopback, limits request size, validates inputs,
+bounds work and verifies seed files. It is for a single trusted user. Digest checks protect against
+accidental drift. They do not authenticate arbitrary third-party data.
+
+## Separate follow-up
+
+The two policy tests in tests/test_esp09_ties.py passed before the 24-seed study.
+Its protocol was committed at 1820eca. The expected digest starts with a50180e425f6.
+The 12-seed study remains unchanged. Do not pool the experiments.

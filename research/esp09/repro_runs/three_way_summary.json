@@ -1,0 +1,81 @@
+{
+  "simulated": true,
+  "grading": "answer-only-v1",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "totals": {
+    "responses": 750,
+    "model_calls": 0,
+    "tokens": 5560997,
+    "attempts": 750
+  },
+  "mean_holdout": {
+    "random": {
+      "fitness": 0.77834239,
+      "accuracy": 0.81666667,
+      "tokens": 154584.33333333,
+      "model_calls": 0,
+      "agents": 3.33333333
+    },
+    "evolution": {
+      "fitness": 0.76405253,
+      "accuracy": 0.8,
+      "tokens": 146404,
+      "model_calls": 0,
+      "agents": 3
+    },
+    "guided": {
+      "fitness": 0.76405253,
+      "accuracy": 0.8,
+      "tokens": 146404,
+      "model_calls": 0,
+      "agents": 3
+    },
+    "designer": {
+      "fitness": 0.70755371,
+      "accuracy": 0.75,
+      "tokens": 167787,
+      "model_calls": 0,
+      "agents": 4
+    },
+    "solo": {
+      "fitness": 0.57665458,
+      "accuracy": 0.6,
+      "tokens": 105616,
+      "model_calls": 0,
+      "agents": 1
+    }
+  },
+  "holdout_correct_over_60": {
+    "random": 49,
+    "evolution": 48,
+    "guided": 48,
+    "designer": 45,
+    "solo": 36
+  },
+  "std_holdout_fitness": {
+    "random": 0.06177006,
+    "evolution": 0.08642657,
+    "guided": 0.08642657,
+    "designer": 0.0,
+    "solo": 0.0
+  },
+  "guided_minus_random_fitness_sd": 0.02475076,
+  "same_winner_seeds": {
+    "random": 2,
+    "evolution": 3,
+    "designer": 0,
+    "solo": 0
+  },
+  "fallbacks": 0,
+  "guided_rounds": 12,
+  "gated_rounds": {
+    "accuracy": 8,
+    "tokens": 0
+  },
+  "guided_tied_top": 6,
+  "guided_nonfirst": 8
+}

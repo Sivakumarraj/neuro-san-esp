@@ -1,0 +1,77 @@
+{
+  "cache": "tests/fixtures/cache",
+  "samples": 12,
+  "surrogate_quality": {
+    "samples": 12,
+    "spearman": 0.6690027772631206,
+    "mae": 0.02856540064580833,
+    "beats_random": true,
+    "per_outcome": {
+      "accuracy": {
+        "spearman": 0.6495887028056467,
+        "mae": 0.024984446430149354,
+        "beats_random": true,
+        "null": -0.13784876542096575,
+        "margin": 0.7874374682266125
+      },
+      "tokens": {
+        "spearman": -0.5008764248619176,
+        "mae": 51660.308800456725,
+        "beats_random": false,
+        "null": -0.07355527917552636,
+        "margin": -0.4273211456863913
+      }
+    },
+    "useless_outcomes": [
+      "tokens"
+    ]
+  },
+  "gated": [
+    "tokens"
+  ],
+  "pool_requested": 200,
+  "distinct_viable": 200,
+  "rejected_invalid": 52,
+  "duplicates_in_pool": 196,
+  "already_measured": 54,
+  "ranked": true,
+  "top_predicted_fitness": 0.8962,
+  "tied_top_count": 8,
+  "top5": [
+    {
+      "genome_hash": "f10a8379aed06bc7",
+      "operator": "reassign_model",
+      "agents": 5,
+      "depth": 2,
+      "predicted_fitness": 0.8962
+    },
+    {
+      "genome_hash": "a1e6f5fa98bf20a7",
+      "operator": "reassign_model",
+      "agents": 5,
+      "depth": 2,
+      "predicted_fitness": 0.8962
+    },
+    {
+      "genome_hash": "f92bf210d0ab1ba4",
+      "operator": "reassign_model",
+      "agents": 5,
+      "depth": 2,
+      "predicted_fitness": 0.8962
+    },
+    {
+      "genome_hash": "491d8a17616edf0b",
+      "operator": "reassign_model",
+      "agents": 5,
+      "depth": 2,
+      "predicted_fitness": 0.8962
+    },
+    {
+      "genome_hash": "dfd7c1fc0e11e2eb",
+      "operator": "reassign_model",
+      "agents": 5,
+      "depth": 2,
+      "predicted_fitness": 0.8962
+    }
+  ]
+}

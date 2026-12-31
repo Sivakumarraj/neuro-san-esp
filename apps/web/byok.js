@@ -73,10 +73,17 @@
       $("details").textContent = data.examples.map(e => e.genome.slice(0,8) + "  /  " + e.agents + " agents  /  " +
         (e.prediction ?? "unranked")).join("\n");
     } else {
-      const title = data.correct == null ? "No reference available" : data.correct ? (data.answer.trim().toLowerCase() === data.expected?.trim().toLowerCase() ? "Matched the reference" : "Passed with different wording") : "Missed the reference";
+      const judged = data.benchmark_protocol ? data.benchmark_correct : data.correct;
+      const title = judged == null ? "No reference available" :
+        judged ? "Matched the reference" :
+        data.benchmark_protocol && data.correct ? "Partial match only · strict check failed" : "Missed the reference";
       report(title, data.network + "  /  " + data.model, (mode === "local" || mode === "qwen" || mode === "pair") ? "Local inference" : "Provider run / configured model");
       $("answer").textContent = data.answer;
       $("reference").textContent = data.expected ? "Reference answer: " + data.expected : "";
+      if (data.benchmark_protocol && judged != null) {
+        $("reference").textContent += " · " + data.benchmark_protocol +
+          " · Legacy check " + (data.correct ? "passed" : "failed");
+      }
       $("details").textContent = data.documents ? "Retrieved: " + data.documents.join(", ") : "Provider usage reported by Neuro-SAN. Model metadata: " + (data.reported_models?.join(", ") || "unavailable");
     }
     if (data.hocon) {

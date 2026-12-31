@@ -1,0 +1,73 @@
+{
+  "jobs": 1248,
+  "digest": "5a0e1cc8a20562021c503fb883b85e9f2a69cf0676ca6afebaf2e0a557743398",
+  "policies": {
+    "random": {
+      "initial_winners": 12
+    },
+    "greedy": {
+      "initial_winners": 11
+    },
+    "evolution": {
+      "initial_winners": 11
+    },
+    "guided": {
+      "initial_winners": 12,
+      "better_rejected": 119,
+      "rejected": 480,
+      "binned_accuracy_gap": 0.04463252314814815,
+      "defined_ranks": 68,
+      "zero_spread_misses": 32
+    },
+    "diverse": {
+      "initial_winners": 10,
+      "better_rejected": 174,
+      "rejected": 480,
+      "binned_accuracy_gap": 0.042492525077160476,
+      "defined_ranks": 90,
+      "zero_spread_misses": 41
+    }
+  },
+  "recovery": {
+    "fixed": {
+      "correct": 3,
+      "cost": 7,
+      "harmful": 2
+    },
+    "impact": {
+      "correct": 3,
+      "cost": 7,
+      "harmful": 2
+    },
+    "none": {
+      "correct": 2,
+      "cost": 0,
+      "harmful": 0
+    },
+    "oracle": {
+      "correct": 6,
+      "cost": 5,
+      "harmful": 0
+    },
+    "pair-aware": {
+      "correct": 5,
+      "cost": 6,
+      "harmful": 1
+    },
+    "random": {
+      "correct": 2,
+      "cost": 7,
+      "harmful": 0
+    },
+    "single-voi": {
+      "correct": 4,
+      "cost": 4,
+      "harmful": 1
+    },
+    "uncertainty": {
+      "correct": 2,
+      "cost": 7,
+      "harmful": 1
+    }
+  }
+}

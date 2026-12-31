@@ -17,6 +17,25 @@ methods selected identical finalists for all three seeds.
 [Quick start](#quick-start) · [Architecture](#architecture) · [Live study](#live-study) ·
 [Review guide](docs/SUBMISSION.md) · [Release criteria](docs/RELEASE-CRITERIA.md)
 
+## ESP-09 decision lab
+
+The [offline study](docs/research/ESP09_REPORT.md) asks whether the predictor discarded
+stronger networks. Guided and random search both solved 526 of 576 fresh allocation cases.
+Both kept the same initial network on every seed. These results concern deterministic workers.
+
+From this directory, use Python 3.12 with no additional packages for the allocation lab.
+
+```powershell
+$env:ESP_NO_DOTENV = '1'
+python -m esp.review serve --out experiments/allocation
+```
+
+Open <http://127.0.0.1:8765> and choose Decisions. Inspect seed 601, round 1.
+For a fresh replay, see the [reproduction guide](docs/research/REPRODUCTION_GUIDE.md).
+Read the [limits](docs/research/THREATS_TO_VALIDITY.md) and [AI disclosure](docs/ai-assistance.md).
+
+![Measured proposals and rejected alternatives for seed 601](docs/screenshots/esp09/desktop-decisions.png)
+
 ## Try the offline demo
 
 Open [site/index.html](site/index.html) from a local checkout to replay 40 historical question pairs.

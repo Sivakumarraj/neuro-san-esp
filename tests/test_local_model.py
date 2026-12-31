@@ -98,3 +98,20 @@ def test_fresh_reader_evidence():
             assert row["expected"] == task.answer
             assert grade(task, row["answer"]) is row["correct"]
         assert sum(row["correct"] for row in rows) == count
+
+
+@pytest.mark.parametrize(
+    "answer,strict", [("J. Vasquez Loading bays", False), ("J. Vasquez", True)]
+)
+def test_reader_separates_legacy_and_benchmark_grades(monkeypatch, answer, strict):
+    from apps.web import byok, local_model
+    from esp.eval import runner
+
+    monkeypatch.setattr(local_model, "available", lambda: True)
+    monkeypatch.setattr(runner, "_ask", lambda *_: (answer, {}, 0.01))
+    monkeypatch.setattr(runner, "_requests", lambda _: 1)
+    monkeypatch.setattr(runner, "_total_tokens", lambda _: 12)
+    result = byok.local_answer("Who is the depot manager of Meridian Logistics depot D08?")
+    assert result["correct"] is True
+    assert result["benchmark_correct"] is strict
+    assert result["benchmark_protocol"] == "answer-only-v1"
