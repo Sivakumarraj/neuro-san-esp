@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import fmean
 
 from esp.lab import ROLES
-from esp.review import digest, save, source
+from esp.review import check_output, digest, save, source
 from esp.study import distance, interval, network, predict, space
 
 FOUR = tuple(k for k in space() if len(network(k).agents) == 4)
@@ -212,6 +212,7 @@ def summarize(rows):
 
 def run(folder, seeds=SEEDS):
     code = digest([source(), Path(__file__).read_text("utf8")])
+    check_output(folder, protocol="9dc920d", source=code)
     rows = []
     unique = set()
     for seed in seeds:

@@ -62,3 +62,38 @@ def test_short_and_tamper(tmp_path):
         finally:
             srv.shutdown()
             t.join()
+
+
+def test_history_survives_restart_without_trusting_file_names(tmp_path):
+    from esp.review import batch
+
+    history = tmp_path / "interactive"
+    batch(history, [22, 24], 8)
+    (history / "23.json").write_text("{}")
+    (history / "999999999.json").write_text("{}")
+    (history / "private.json").write_text("secret")
+    with server(tmp_path, 0) as srv:
+        thread = Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{srv.server_port}/history", timeout=5) as response:
+                data = json.load(response)
+                assert sorted(data["seeds"]) == [22, 24]
+                assert data["invalid"] == 1
+                assert "secret" not in str(data)
+        finally:
+            srv.shutdown()
+            thread.join()
+
+
+def test_cross_study_output_is_rejected_before_any_write(tmp_path):
+    from esp.review import batch
+    from esp.schedule import run
+
+    path = tmp_path / "summary.json"
+    path.write_text('{"protocol":"other"}')
+    for action in (lambda: batch(tmp_path, [25], 3), lambda: run(tmp_path, [25])):
+        with pytest.raises(ValueError, match="output directory"):
+            action()
+        assert path.read_text() == '{"protocol":"other"}'
+        assert not (tmp_path / "25.json").exists()

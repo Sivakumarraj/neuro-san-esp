@@ -87,7 +87,17 @@ def inspect_network(key: str, job: int, fail: int | None, retries: int) -> dict:
     )
 
 
+def check_output(folder: Path, **identity):
+    """Do not replace another experiment's evidence, even on a disjoint seed range."""
+    path = folder / "summary.json"
+    if path.exists():
+        existing = json.loads(path.read_text("utf8"))
+        if not isinstance(existing, dict) or any(existing.get(k) != v for k, v in identity.items()):
+            raise ValueError("Incompatible summary. Use a fresh output directory.")
+
+
 def batch(folder: Path, seeds, steps: int, cancel=lambda: False):
+    check_output(folder, schema=SCHEMA, source=source(), steps=steps)
     seeds = list(seeds)
     if not seeds or len(seeds) > 64 or len(set(seeds)) != len(seeds):
         raise ValueError("Expected 1-64 unique seeds")

@@ -22,7 +22,7 @@ Keep the measured outcomes here out of model selection.
   The deterministic worker tree and echo demonstration do not establish that behavior.
 - Extend recovery to learned, correlated failures. The present examples have supplied probabilities.
 - The offline lab supports bounded trees, no arbitrary network import or multi-user service.
-  The broader generic editor, typed API, full job history, interactive Pareto and uncertainty views,
+  The broader generic editor, typed API, full job history beyond recent verified checkpoints,
   concurrency controls and production hardening still require work.
 
 The reviewed research package and full production acceptance are separate milestones.

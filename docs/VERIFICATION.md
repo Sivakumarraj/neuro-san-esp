@@ -42,7 +42,7 @@ The pip-audit check covered 121 PyPI pins with no findings reported.
 It omitted the separately pinned Pillow source and did not verify the entire installed environment.
 See [security notes](../SECURITY.md) before using model or deployment features.
 
-No external security testing, paid services, GitHub-hosted CI or Linux container validation occurred.
+The initial local verification used no external security testing or paid services.
 The local server restricts Host and Origin, binds loopback, limits request size, validates inputs,
 bounds work and verifies seed files. It is for a single trusted user. Digest checks protect against
 accidental drift. They do not authenticate arbitrary third-party data.
@@ -52,3 +52,18 @@ accidental drift. They do not authenticate arbitrary third-party data.
 The two policy tests in tests/test_esp09_ties.py passed before the 24-seed study.
 Its protocol was committed at 1820eca. The expected digest starts with a50180e425f6.
 The 12-seed study remains unchanged. Do not pool the experiments.
+
+## Main integration and equal-cost scheduling
+
+The [offline workflow](https://github.com/Sivakumarraj/neuro-san-esp/actions/runs/52897774351)
+passed on fd44f02. Both hosted dependency audits on that commit passed with the pinned Pillow
+version assertion enabled. See [full CI](https://github.com/Sivakumarraj/neuro-san-esp/actions/runs/52897774335).
+An extracted ZIP reproduced all three data digests. Independent enumeration verified 2,496
+scheduling targets. The two primary arms agreed on all 1,152 final rewards.
+
+The subsequent reviewer checks passed on Windows with 13 focused tests, Chrome at both viewport
+sizes, JavaScript syntax and Python lint. The browser test includes cost accounting, policy
+switching, saved history after reload and a second export. Before the changes the history endpoint
+returned 404, the diagnostics tab was absent and mixing output folders overwrote a summary.
+Scheduling records retain their original source hash. The output guard changes the module hash
+for new runs. Compare the data digest, protocol and summary when replaying to a fresh folder.

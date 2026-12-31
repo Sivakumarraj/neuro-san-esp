@@ -35,11 +35,20 @@ def test(path):
                 page.set_default_timeout(10000)
                 page.goto(f"http://127.0.0.1:{srv.server_port}")
                 page.wait_for_selector("#final tr")
+                page.get_by_text("Diagnostics", exact=True).click()
+                assert page.locator("#frontier tr").count() == 7
+                assert "50" in page.locator("#risk").inner_text()
+                page.select_option("#diagnostic-arm", "diverse")
+                assert "62" in page.locator("#risk").inner_text()
+                page.select_option("#cost", "all")
+                assert "138,880" in page.locator("#frontier").inner_text()
 
                 def snap(name, page=page, label=label):
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                     page.screenshot(path=root / f"{label}-{name}.png", full_page=True)
 
+                snap("diagnostics")
+                page.get_by_text("Benchmark", exact=True).click()
                 snap("benchmark")
                 page.click("#explore")
                 assert page.locator("#pool tr").count() == 6
@@ -66,6 +75,16 @@ def test(path):
                 page.click("#start")
                 page.wait_for_selector("#pool tr")
                 assert page.input_value("#seed") == f"/interactive/{width}"
+                page.reload()
+                page.wait_for_selector(
+                    f'#seed option[value="/interactive/{width}"]', state="attached"
+                )
+                page.get_by_text("Decisions", exact=True).click()
+                page.select_option("#seed", f"/interactive/{width}")
+                page.wait_for_function("() => !document.querySelector('#download').disabled")
+                with page.expect_download() as restored:
+                    page.click("#download")
+                assert restored.value.suggested_filename == f"ESP09-{width}.json"
                 assert not errors, errors
                 print(label, "passed")
                 page.close()

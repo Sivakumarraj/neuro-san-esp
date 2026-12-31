@@ -58,6 +58,10 @@ python -m esp.review serve --out experiments/allocation
 ```
 
 Open <http://127.0.0.1:8765> and choose Decisions. Inspect seed 601, round 1.
+Use [Diagnostics](docs/screenshots/esp09/desktop-diagnostics.png) to compare predictor errors
+or include audit and search work in the cost frontier. Reproduce saves local runs. Decisions
+can reopen up to 64 recent checkpoints after a browser or server restart.
+
 The browser shows the first allocation study. Check the scheduling records and rerun in a
 fresh directory from PowerShell with the following commands.
 

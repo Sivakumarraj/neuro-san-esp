@@ -35,6 +35,32 @@ def verified(folder: Path):
     return summary
 
 
+def history(folder: Path):
+    """Return up to 64 recent local runs, skipping incompatible checkpoints."""
+    paths = [
+        p
+        for p in folder.glob("*.json")
+        if p.stem.isascii()
+        and p.stem.isdecimal()
+        and len(p.stem) <= 7
+        and int(p.stem) <= 1000000
+        and str(int(p.stem)) == p.stem
+        and not p.is_symlink()
+        and p.is_file()
+    ]
+    paths.sort(key=lambda p: p.stat().st_mtime_ns, reverse=True)
+    seeds = []
+    invalid = 0
+    for path in paths[:64]:
+        try:
+            seed = int(path.stem)
+            resume(path, seed, 8)
+            seeds.append(seed)
+        except (OSError, AttributeError, ValueError, TypeError, RecursionError):
+            invalid += 1
+    return dict(seeds=seeds, invalid=invalid)
+
+
 def server(folder: Path, port: int):
     stop = Event()
     job = {"status": "idle"}
@@ -93,6 +119,8 @@ def server(folder: Path, port: int):
                     return self.send(200, dict(ok=True, mode="deterministic"))
                 if self.path == "/status":
                     return self.send(200, job.copy())
+                if self.path == "/history":
+                    return self.send(200, history(folder / "interactive"))
                 if self.path == "/summary":
                     summary = verified(folder)
                     return self.send(200, summary)
